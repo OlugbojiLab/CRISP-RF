@@ -2,12 +2,12 @@
 
 MATLAB references: ``migrateAndStackRF.m`` (lab code), ``migPWS.m`` (lab code)
 and ``pws_stack.m`` (lab code). The moveout correction is a fractional time
-shift; the CREWES ``stat.m`` that the MATLAB calls is a third-party file and is
-**not** opened. It is replaced by the standard definition of a time shift of a
-sampled trace: a phase ramp in the frequency domain, applied on a zero-padded
-copy so that the part shifted past the end of the record is filled with zeros
-rather than wrapped. The residual against the MATLAB golden is reported by the
-tests.
+shift. The third-party time-shift routine that the MATLAB calls is not opened;
+the shift here is written from its documented behaviour: a phase ramp on a
+zero-padded FFT, multiplied by a smooth high-cut taper just below Nyquist, with
+the Nyquist bin forced real. The padding is chosen from the size of the shift so
+that a shift later than the record fills with zeros instead of wrapping. This
+reproduces the MATLAB golden to double precision (see ``test_migrate.py``).
 
 Units
 -----
@@ -27,21 +27,47 @@ _GJI_MODEL = dict(H=[31.0, 34.0, 0.0], Vp=[6.4, 8.1, 8.0], Vs=[3.85, 4.5, 4.3], 
 
 
 def _stat_shift(x, t, shift: float):
-    """Band-limited fractional time shift, zero-filled past the record.
+    """Band-limited fractional time shift of a sampled trace.
 
-    ``y(t) = x(t - shift)``. The shift is applied as a phase ramp
-    ``exp(-2*pi*i*f*shift)`` on a zero-padded FFT, so the wrapped tail is
-    discarded instead of aliasing into the start of the trace. This is the
-    standard definition of a shift for a sampled trace.
+    ``y(t) = x(t - shift)``, with ``shift`` positive for a later arrival. The
+    trace is zero-padded to a power of two long enough to hold the whole shift,
+    multiplied in the frequency domain by ``exp(-2*pi*i*f*shift)`` and by a
+    smooth high-cut taper, then inverted; the part shifted past the end of the
+    record stays zero.
+
+    The high-cut is one up to ``ceil(f0/df)`` and
+    ``0.01 + exp(-((f - f0)/w)**2)`` above it, with ``fN`` the Nyquist
+    frequency, ``w = 0.1*fN`` and ``f0 = 0.9*fN - w*sqrt(3*ln(10)/20)``. It is
+    slightly above one at the join, which is how the reference behaves; the
+    taper keeps the phase ramp from ringing at Nyquist after a fractional shift.
     """
     x = np.asarray(x, dtype=float)
     t = np.asarray(t, dtype=float)
     n = x.size
     dt = t[1] - t[0]
-    nfft = 2 * n
-    spec = np.fft.rfft(x, nfft)
+
+    need = n + abs(int(np.ceil(shift / dt))) + 1
+    nfft = 1
+    while nfft < need:
+        nfft *= 2
+
+    df = 1.0 / (nfft * dt)
+    f_nyq = 0.5 / dt
+    w = 0.1 * f_nyq
+    f0 = 0.9 * f_nyq - w * np.sqrt(3.0 * np.log(10.0) / 20.0)
+    k_cut = int(np.ceil(f0 / df))
+
+    padded = np.zeros(nfft)
+    padded[:n] = x
     f = np.fft.rfftfreq(nfft, dt)
-    return np.fft.irfft(spec * np.exp(-2j * np.pi * f * shift), nfft)[:n]
+    spec = np.fft.rfft(padded) * np.exp(-2j * np.pi * f * shift)
+
+    high_cut = np.ones(f.size)
+    high_cut[k_cut:] = 0.01 + np.exp(-(((f[k_cut:] - f0) / w) ** 2))
+    spec = spec * high_cut
+    spec[-1] = spec[-1].real
+
+    return np.fft.irfft(spec, nfft)[:n]
 
 
 def migrate_and_stack_rf(RF, tt, p, H, Vp, Vs, target: int):

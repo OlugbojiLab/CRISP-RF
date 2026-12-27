@@ -3,17 +3,16 @@
 Two goldens are used (golden manifest, ``rtol=1e-6``):
 
 * ``kmbl_migrateAndStackRF.mat`` exercises the whole chain, including the
-  fractional time shift that the MATLAB performs with the CREWES ``stat.m``.
-  That file is third-party and is not opened, so the shift here is the standard
-  band-limited phase ramp. It does **not** reproduce ``stat`` to 1e-6: the test
-  below is marked xfail and prints the error it reaches.
+  fractional time shift. ``_stat_shift`` is written from the documented
+  behaviour of the third-party shift routine (phase ramp on a zero-padded FFT
+  plus a smooth high-cut), so this is a same-input comparison against the
+  MATLAB output.
 * ``kmbl_migPWS.mat`` stores the MATLAB-shifted traces ``dm``/``fm`` alongside
-  ``pws``. ``pws_stack`` on those stored traces is a same-input comparison and
-  passes at 1e-6, which isolates the stacking code from the shift.
+  ``pws``. ``pws_stack`` on those stored traces isolates the stacking code from
+  the shift; ``mig_pws`` repeats the shift and must reproduce the golden too.
 """
 
 import numpy as np
-import pytest
 from conftest import load, relmax
 
 from crisprf import mig_pws, migrate_and_stack_rf, pws_stack
@@ -47,11 +46,6 @@ def test_migrate_stack_is_normalised():
     assert abs(np.abs(stack).max() - 1.0) < 1e-12
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="CREWES stat.m is not opened; the band-limited shift reaches ~2e-3 "
-    "relative on the golden, not 1e-6 (see P01.result.md)",
-)
 def test_migrate_golden():
     g = load("kmbl_migrateAndStackRF.mat")
     stack, RFout = migrate_and_stack_rf(
@@ -69,10 +63,6 @@ def test_pws_stack_on_stored_shifted_traces():
     np.testing.assert_allclose(pws, g["pws"].ravel(), rtol=RTOL)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="migPWS includes the same CREWES stat shift; see test_migrate_golden",
-)
 def test_mig_pws_golden():
     g = load("kmbl_migPWS.mat")
     pws, dm, fm = mig_pws(g["d"], g["df"], g["t"].ravel(), g["rayP"].ravel())
