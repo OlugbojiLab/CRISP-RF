@@ -29,8 +29,8 @@ def load(name):
 
 def relmax(a, b):
     """Relative max difference, ``max|a-b| / max|b|``."""
-    a = np.asarray(a, dtype=float)
-    b = np.asarray(b, dtype=float)
+    a = np.asarray(a)
+    b = np.asarray(b)
     return float(np.max(np.abs(a - b)) / np.max(np.abs(b)))
 
 
