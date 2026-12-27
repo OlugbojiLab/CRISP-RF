@@ -1,0 +1,15 @@
+CRISP-RF MATLAB tree
+====================
+
+Copyright (c) 2026 Olugboji Lab, University of Rochester.
+
+Licence: TO BE CONFIRMED BY PI
+
+The lab-written files in functions/, workflow/, figures/ and tests/ are
+released under the licence the PI confirms for this tree. Files under
+third_party/ keep their own licences and are not covered by this line; see
+LICENSES.md and third_party/<source>/NOTE.md.
+
+Some lab files call GPL-licensed third-party code (the Sacchi/SAIG Radon
+operators). Those files are listed in LICENSES.md under "Lab files that link
+GPL code"; the PI's licence choice must account for them.
