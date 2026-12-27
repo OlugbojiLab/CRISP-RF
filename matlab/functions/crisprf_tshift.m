@@ -24,7 +24,7 @@ function y = crisprf_tshift(x, dt, shift)
 %     y     - shifted trace, same shape as x
 %
 %   Copyright (c) 2026 Olugboji Lab, University of Rochester
-%   SPDX-License-Identifier: MIT
+%   SPDX-License-Identifier: GPL-3.0-or-later
 
 wasrow = isrow(x);
 x = double(x(:));

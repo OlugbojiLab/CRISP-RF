@@ -115,7 +115,9 @@ and taper they build are part of `crisprf_tshift`.
 
 ## Licence
 
-`LICENSE` sets the lab-code licence line to `TO BE CONFIRMED BY PI`. Third-party
-files keep their own licences (`LICENSES.md`). Several lab files call GPL
-Sacchi code and one lab file carries a GPL header; they are listed in
-`LICENSES.md` because they limit the licence choice.
+The lab-written MATLAB code in this folder is free software under the GNU
+General Public License, version 3 or later (`LICENSE`). Copyright (c) 2023-2026
+Olugboji Lab, University of Rochester. Several solvers call the GPL-licensed
+Sacchi Radon operators. `figures/Fig3_RadonForward.m` keeps the permission
+notice in its header. Files under `third_party/` keep their own licences; see
+`LICENSES.md`. The Python package in `../python/` is separate and MIT licensed.

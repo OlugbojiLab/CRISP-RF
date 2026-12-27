@@ -15,7 +15,7 @@
 % band-limited one.
 %
 % Copyright (c) 2026 Olugboji Lab, University of Rochester
-% SPDX-License-Identifier: MIT
+% SPDX-License-Identifier: GPL-3.0-or-later
 
 clear; clc;
 maxNumCompThreads(4);

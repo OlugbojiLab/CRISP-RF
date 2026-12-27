@@ -13,6 +13,7 @@ abstract: >-
 authors:
   - family-names: Olugboji
     given-names: Tolulope
+    orcid: "https://orcid.org/0000-0002-2621-2752"
   - family-names: Zhang
     given-names: Ziqi
   - family-names: Carr
@@ -27,6 +28,7 @@ preferred-citation:
   authors:
     - family-names: Olugboji
       given-names: Tolulope
+      orcid: "https://orcid.org/0000-0002-2621-2752"
     - family-names: Zhang
       given-names: Ziqi
     - family-names: Carr

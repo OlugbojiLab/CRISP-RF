@@ -119,5 +119,9 @@ See `CITATION.cff`. The method paper is:
 
 ## Licence
 
-`python/` is MIT (see `LICENSE`). The MATLAB tree in the repository keeps its
-own licences.
+This package is MIT licensed (see `LICENSE`). The MATLAB code in `../matlab/`
+is separate and GPL-3.0-or-later.
+
+Maintainer: Tolulope Olugboji
+([ORCID 0000-0002-2621-2752](https://orcid.org/0000-0002-2621-2752)). Please
+report problems on the repository's issue page.

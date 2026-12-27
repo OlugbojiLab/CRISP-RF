@@ -22,7 +22,7 @@ function y = crisprf_resample(told, yold, tnew, method)
 %     y      - resampled trace, column, same length as tnew
 %
 %   Copyright (c) 2026 Olugboji Lab, University of Rochester
-%   SPDX-License-Identifier: MIT
+%   SPDX-License-Identifier: GPL-3.0-or-later
 
 if nargin < 4 || isempty(method)
     method = 'spline';

@@ -15,7 +15,7 @@ function [y, nout] = crisprf_padpow2(x, nmin)
 %     nout - the padded length, a power of two
 %
 %   Copyright (c) 2026 Olugboji Lab, University of Rochester
-%   SPDX-License-Identifier: MIT
+%   SPDX-License-Identifier: GPL-3.0-or-later
 
 x = double(x(:));
 n = numel(x);

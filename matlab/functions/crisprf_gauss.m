@@ -15,7 +15,7 @@ function g = crisprf_gauss(f, f0, fwidth)
 %     g      - response, same shape as f
 %
 %   Copyright (c) 2026 Olugboji Lab, University of Rochester
-%   SPDX-License-Identifier: MIT
+%   SPDX-License-Identifier: GPL-3.0-or-later
 
 g = exp(-((double(f) - f0) / fwidth).^2);
 end

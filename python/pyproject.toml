@@ -12,6 +12,9 @@ requires-python = ">=3.10"
 authors = [
     { name = "Olugboji Lab, University of Rochester" },
 ]
+maintainers = [
+    { name = "Tolulope Olugboji" },
+]
 keywords = [
     "seismology",
     "receiver functions",

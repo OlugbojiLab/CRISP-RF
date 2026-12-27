@@ -17,7 +17,7 @@ function [f, X] = crisprf_rfft(x, dt)
 %     X  - column one-sided spectrum
 %
 %   Copyright (c) 2026 Olugboji Lab, University of Rochester
-%   SPDX-License-Identifier: MIT
+%   SPDX-License-Identifier: GPL-3.0-or-later
 
 x = double(x(:));
 n = numel(x);

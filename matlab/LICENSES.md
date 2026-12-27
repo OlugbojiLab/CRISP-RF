@@ -34,8 +34,8 @@ general interpolator and differs by about 0.26 % (see `tests/run_tests.m`).
 
 ## Lab files that link GPL code
 
-These lab files call one of the GPL-licensed Sacchi operators, so the PI's
-licence choice for the tree must account for them:
+The lab-written code is GPL-3.0-or-later (`LICENSE`). These lab files call one
+of the GPL-licensed Sacchi operators:
 `functions/sparse_inverse_radon_data.m`, `functions/sparse_inverse_radon_fista.m`,
 `functions/fistaTrace.m`, `functions/RadonPlot.m`, `workflow/b3_runCRISPRF.m`,
 `figures/Fig3_RadonForward.m`.
@@ -46,8 +46,9 @@ licence choice for the tree must account for them:
 but its header says "Author: Tolulope Olugboji" and it has no licence
 statement, so it is lab code and lives in `functions/`.
 
-## Lab files with a GPL header
+## Licence headers in lab files
 
-`workflow/a0_setupparameters.m` carries a GNU GPL v3-or-later header written by
-the lab. All other lab files carry no licence header except
-`figures/Fig3_RadonForward.m`, which carries an MIT-style permission notice.
+`workflow/a0_setupparameters.m` and the files written for this release carry a
+GPL-3.0-or-later notice. `figures/Fig3_RadonForward.m` carries an MIT-style
+permission notice, which is kept. Lab files without a header are covered by
+`LICENSE`.

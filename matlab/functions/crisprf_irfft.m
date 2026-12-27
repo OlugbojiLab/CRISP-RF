@@ -16,7 +16,7 @@ function y = crisprf_irfft(f, X, n)
 %     y - real signal, column, length n
 %
 %   Copyright (c) 2026 Olugboji Lab, University of Rochester
-%   SPDX-License-Identifier: MIT
+%   SPDX-License-Identifier: GPL-3.0-or-later
 
 X = double(X(:));
 nh = floor(n / 2) + 1;

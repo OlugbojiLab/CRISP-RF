@@ -10,8 +10,7 @@ Seismic interrogation of the upper mantle from the base of the crust to the top 
   API, a short example and the three example notebooks.
 - `matlab/`: the MATLAB reference code, with regression tests, the
   third-party functions it needs and its own licence files
-  (`matlab/LICENSES.md`). The MATLAB tree is not MIT; every third-party file
-  keeps its own licence.
+  (`matlab/LICENSES.md`). The lab-written code there is GPL-3.0-or-later.
 
 ### Python quick start
 
@@ -39,5 +38,6 @@ For the Python package itself, see `python/CITATION.cff`.
 
 ## Licence
 
-`python/` is MIT. The MATLAB tree keeps its own licences, file by file; see
-`matlab/LICENSES.md`.
+`python/` is MIT (`python/LICENSE`). The lab-written code in `matlab/` is
+GPL-3.0-or-later (`matlab/LICENSE`); third-party files there keep their own
+licences (`matlab/LICENSES.md`).

@@ -41,7 +41,7 @@ function d = forward_radon_freq(m, dt, p, q, order, flow, fhigh, mode)
 %     d     - receiver functions, nt x np
 %
 %   Copyright (c) 2026 Olugboji Lab, University of Rochester
-%   SPDX-License-Identifier: MIT
+%   SPDX-License-Identifier: GPL-3.0-or-later
 
 if nargin < 5 || isempty(order), order = 2; end
 if nargin < 6 || isempty(flow),  flow  = 0; end
