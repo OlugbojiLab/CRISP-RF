@@ -2,7 +2,29 @@
 
 Seismic interrogation of the upper mantle from the base of the crust to the top of the mantle transition zone has revealed discontinuities that are variable in space, depth, lateral extent, amplitude and lack a unified explanation for their origin. Improved constraints on the detectability and properties of mantle discontinuities can be obtained with P-to-S receiver function (Ps-RF) where energy scatters from P to S as seismic waves propagate across discontinuities of interest. However, due to the interference of crustal multiples, uppermost mantle discontinuities are more commonly imaged with lower resolution S-to-P receiver function (Sp-RF). In this study, a new method called CRISP-RF (Clean Receiver-function Imaging using SParse Radon Filters) is proposed, which incorporates ideas from compressive sensing and model-based image reconstruction. The central idea involves applying a sparse Radon transform to effectively decompose the Ps-RF into its underlying wavefield contributions, that is direct conversions, multiples, and noise, based on the phase moveout and coherence. A masking filter is then designed and applied to create a multiple-free and denoised Ps-RF. We demonstrate, using synthetic experiment, that our implementation of the Radon transform using a sparsity-promoting regularization outperforms the conventional least-squares methods and can effectively isolate direct Ps conversions. We further apply the CRISP-RF workflow on real data, including single station data on cratons, common-conversion-point stack at continental margins and seismic data from ocean islands. The application of CRISP-RF to global data sets will advance our understanding of the enigmatic origins of the upper mantle discontinuities like the ubiquitous mid-lithospheric discontinuity and the elusive X-discontinuity.
 
-### Citation
+## Repository layout
+
+- `python/`: the `crisp-rf` Python package, MIT licensed. It ports the sparse
+  Radon transform, the diagonal mask, the two solvers, moveout correction and
+  stacking, with tests against MATLAB outputs. See `python/README.md` for the
+  API, a short example and the three example notebooks.
+- `matlab/`: the MATLAB reference code, with regression tests, the
+  third-party functions it needs and its own licence files
+  (`matlab/LICENSES.md`). The MATLAB tree is not MIT; every third-party file
+  keeps its own licence.
+
+### Python quick start
+
+```bash
+git clone https://github.com/OlugbojiLab/CRISP-RF
+cd CRISP-RF
+python -m pip install "./python[examples]"
+```
+
+The package is not on PyPI yet. The notebooks run from `python/examples/`.
+
+## Citation
+
 If you use `CRISP-RF` in your work, please cite:
 
 1. Tolulope Olugboji, Ziqi Zhang, Steve Carr, Canberk Ekmekci, Mujdat Cetin (2024). On the detection of upper mantle discontinuities with radon-transformed receiver functions (CRISP-RF). _Geophysical Journal International, 236_(2): 748–763. https://doi.org/10.1093/gji/ggad447
@@ -12,3 +34,10 @@ If you use `CRISP-RF` in your work, please cite:
 3. Steve Asamoah Boamah Carr, Tolulope Olugboji (2024). A Taxonomy of Upper-Mantle Stratification in the US. _ESS Open Archive_. https://doi.org/10.22541/essoar.170533935.54641104/v1
 
 The SRTFISTA algorithm is used for the USArray dataset and codes can be found at Carr, S. and Olugboji, T. (2024) “URseismology/USMantleTax: Preprint Release”. Zenodo. doi: 10.5281/zenodo.10452228.
+
+For the Python package itself, see `python/CITATION.cff`.
+
+## Licence
+
+`python/` is MIT. The MATLAB tree keeps its own licences, file by file; see
+`matlab/LICENSES.md`.

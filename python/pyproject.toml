@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "crisp-rf"
-version = "0.1.0.dev0"
+dynamic = ["version"]
 description = "CRISP-RF: sparse Radon filtering of Ps receiver functions (Python port of the MATLAB reference)"
 readme = "README.md"
 license = { text = "MIT" }
@@ -22,6 +22,10 @@ keywords = [
 classifiers = [
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Intended Audience :: Science/Research",
     "Topic :: Scientific/Engineering :: Physics",
 ]
@@ -33,11 +37,14 @@ dependencies = [
 [project.optional-dependencies]
 fetch = ["obspy>=1.4"]
 plot = ["matplotlib>=3.5"]
+examples = ["matplotlib>=3.5", "jupyter"]
 test = ["pytest>=7"]
-dev = ["pytest>=7", "ruff>=0.5"]
+dev = ["pytest>=7", "ruff>=0.5", "build>=1.0", "twine>=4.0"]
 
 [project.urls]
 Homepage = "https://github.com/OlugbojiLab/CRISP-RF"
+Repository = "https://github.com/OlugbojiLab/CRISP-RF"
+Issues = "https://github.com/OlugbojiLab/CRISP-RF/issues"
 
 [tool.setuptools]
 package-dir = { "" = "src" }
@@ -45,12 +52,19 @@ package-dir = { "" = "src" }
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.dynamic]
+version = { attr = "crisprf._version.__version__" }
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py310"
+extend-exclude = ["build", "dist"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+"*.ipynb" = ["E402", "E501", "I001", "UP031", "B905", "B007"]

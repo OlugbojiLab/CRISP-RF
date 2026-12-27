@@ -7,6 +7,7 @@ solvers in :mod:`crisprf.sparse` (SRTIS, SRTFISTA, the shrink steps and the
 lambda scan).
 """
 
+from ._version import __version__
 from .mask import kdiag_mask
 from .migrate import mig_pws, migrate_and_stack_rf, pws_stack
 from .plot import radon_image, stack_panel, wiggle_plot
@@ -46,6 +47,7 @@ from .times import (
 )
 
 __all__ = [
+    "__version__",
     "PRESETS",
     "DepthConversion",
     "FistaTrace",
@@ -86,5 +88,3 @@ __all__ = [
     "travel_times_appx",
     "wiggle_plot",
 ]
-
-__version__ = "0.1.0.dev0"

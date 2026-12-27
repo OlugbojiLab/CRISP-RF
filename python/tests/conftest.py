@@ -1,7 +1,7 @@
 """Test fixtures: make the in-repo ``src/`` importable and load the goldens.
 
 The goldens in ``tests/data`` are MATLAB R2022a outputs made by the reference
-code on fixed inputs (C03, 2026-12-27). Each holds the exact inputs it received
+code on fixed inputs (2026-12-27). Each holds the exact inputs it received
 and the outputs it returned, so every test is a same-input comparison, not a
 re-plot.
 """
