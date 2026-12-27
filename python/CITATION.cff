@@ -1,0 +1,43 @@
+cff-version: 1.2.0
+message: "If you use CRISP-RF, please cite the GJI 2023 method paper and this software."
+title: "crisp-rf: CRISP-RF in Python"
+type: software
+version: 0.1.0.dev0
+license: MIT
+repository-code: "https://github.com/OlugbojiLab/CRISP-RF"
+abstract: >-
+  Python implementation of CRISP-RF (Clean Receiver-function Imaging using SParse
+  Radon Filters), a sparse Radon transform and diagonal masking workflow for Ps
+  receiver functions. Ported from the lab's validated MATLAB reference code.
+authors:
+  - family-names: Olugboji
+    given-names: Tolulope
+  - family-names: Zhang
+    given-names: Ziqi
+  - family-names: Carr
+    given-names: Steve
+  - family-names: Ekmekci
+    given-names: Canberk
+  - family-names: Cetin
+    given-names: Mujdat
+preferred-citation:
+  type: article
+  title: "On the detection of upper mantle discontinuities with radon-transformed receiver functions (CRISP-RF)"
+  authors:
+    - family-names: Olugboji
+      given-names: Tolulope
+    - family-names: Zhang
+      given-names: Ziqi
+    - family-names: Carr
+      given-names: Steve
+    - family-names: Ekmekci
+      given-names: Canberk
+    - family-names: Cetin
+      given-names: Mujdat
+  journal: "Geophysical Journal International"
+  volume: 236
+  issue: 2
+  start: 748
+  end: 763
+  year: 2024
+  doi: "10.1093/gji/ggad447"
