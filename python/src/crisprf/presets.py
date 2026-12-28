@@ -16,8 +16,10 @@ for Moho depths 25 to 55 km, with the direct branch kept positive.
 Deconvolution fields
 --------------------
 ``decon`` names the routine that made the paper's receiver functions, using the
-method names of :mod:`crisprf.decon`. ``decon_window_s`` is the extended-time
-taper window length (standard ``mtc`` has no sliding window),
+method names of :mod:`crisprf.decon`. ``etmt`` is the undamped as-run
+extended-time core (it has no noise term); the damped alternative is
+``etmt_damped``, and no paper preset uses it yet. ``decon_window_s`` is the
+extended-time taper window length (standard ``mtc`` has no sliding window),
 ``decon_overlap`` the window overlap fraction, ``taper_nw`` the time-bandwidth
 product ``P`` and ``taper_k`` the number of tapers ``K``. ``bin_width_deg`` is
 the width of the distance window used when stacking into bins (``deltabin`` in

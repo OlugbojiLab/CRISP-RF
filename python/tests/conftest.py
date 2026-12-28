@@ -37,3 +37,10 @@ def relmax(a, b):
 @pytest.fixture(scope="session")
 def data_dir():
     return DATA
+
+
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers",
+        "network: hits a public FDSN service; skipped unless CRISPRF_NETWORK=1",
+    )
