@@ -2,7 +2,7 @@ name: python-tests
 
 on:
   push:
-    branches: [python-port, main]
+    branches: [v0.1-candidate, main]
   pull_request:
 
 permissions:

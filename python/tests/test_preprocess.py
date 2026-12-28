@@ -73,6 +73,14 @@ def test_dataresample_spline_golden():
     np.testing.assert_allclose(out, g["rs_dataO"][0, 0]["ZZ"], rtol=1e-10, atol=1e-12)
 
 
+def test_resample_unsigned_lengths():
+    """A trace within the tolerance stays as it is, also for unsigned lengths."""
+    x = np.random.default_rng(0).standard_normal((100, 1))
+    for dtype in (np.uint8, np.uint16, np.int64):
+        out = pp.resample(x, np.array([98], dtype=dtype), 0.1, 0.1, 98, 100)
+        np.testing.assert_array_equal(out, x)
+
+
 def test_bandlimited_against_interpbl():
     """The run's resampler is band limited; report the error, do not fit it."""
     g = load("wave_interpbl.mat")

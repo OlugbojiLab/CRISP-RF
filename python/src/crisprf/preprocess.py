@@ -254,7 +254,8 @@ def resample(
     ``linspace(0, (n-1)*dt, n)``. The output has ``len_new`` rows.
     """
     traces = np.asarray(traces, dtype=float)
-    lentrace = np.asarray(lentrace).ravel()
+    # .mat files may hold unsigned lengths; the difference below needs a sign.
+    lentrace = np.asarray(lentrace).ravel().astype(np.int64)
     ntraces = traces.shape[1]
     out = np.zeros((len_new, ntraces), dtype=float)
     out[: min(len_new, traces.shape[0])] = traces[: min(len_new, traces.shape[0])]
