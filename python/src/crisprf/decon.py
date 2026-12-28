@@ -582,8 +582,9 @@ def deconvolve(
         ``deconvolve(*gather.decon_inputs())`` works: ``decon_inputs`` returns
         ``(R, T, Z, N, dt, distance, slowness)`` in that order.
     method : str
-        One of ``"mtc"``, ``"mtc_kmbl"``, ``"etmt"``, ``"etmt_damped"``,
-        ``"mtc_se"``, ``"etmt_se"``, ``"etmt_se_damped"``.
+        One of ``"mtc"``, ``"mtc_kmbl"``, ``"mtc_damped"``, ``"etmt"``,
+        ``"etmt_damped"``, ``"mtc_se"``, ``"mtc_se_damped"``, ``"etmt_se"``,
+        ``"etmt_se_damped"``.
     fcut : float, optional
         Cosine low-pass corner, Hz, applied to the stacked RFs by the driver
         methods. Ignored by the single-event cores, which return the raw

@@ -55,6 +55,8 @@ __all__ = [
     "select",
     "read_allcomp",
     "write_allcomp",
+    "read_sac",
+    "gather_from_stream",
 ]
 
 # MATLAB ``round`` rounds halves away from zero; numpy rounds halves to even.
@@ -619,3 +621,371 @@ def write_allcomp(path, g: Gather) -> None:
         h.create_dataset("slow", data=np.asarray(g.slowness, dtype=float).reshape(-1, 1))
         snrs = g.snr if g.snr is not None else np.full(g.nevents, np.nan)
         h.create_dataset("snrs", data=np.asarray(snrs, dtype=float).reshape(-1, 1))
+
+
+# ---------------------------------------------------------------------------
+# SAC files and an ObsPy Stream to one Gather (sac2matv3, loadsac3cRotSave)
+# ---------------------------------------------------------------------------
+def read_sac(path):
+    """Read SAC data with ObsPy.
+
+    ``path`` may be one SAC file or a folder of SAC files. A folder is read in
+    sorted order and returned as one ObsPy ``Stream``; files that ObsPy cannot
+    read are skipped with no error, because the folder may hold non-SAC files.
+    The SAC headers (``delta``, ``npts``, ``gcarc``, ``baz``, ``user0``,
+    ``t0``, ``cmpaz``) are kept on each trace.
+
+    Raises
+    ------
+    ValueError
+        If a folder holds no readable SAC file.
+    """
+    from pathlib import Path
+
+    from obspy import Stream, read
+
+    p = Path(path)
+    if p.is_dir():
+        st = Stream()
+        for f in sorted(x for x in p.iterdir() if x.is_file()):
+            try:
+                st += read(str(f), format="SAC")
+            except Exception:
+                continue
+        if not len(st):
+            raise ValueError(f"no readable SAC files in {p}")
+        return st
+    return read(str(p), format="SAC")
+
+
+def _sac_get(tr, name, default=None):
+    """One SAC header value, or ``default`` when it is absent or undefined."""
+    sac = getattr(tr.stats, "sac", None)
+    if sac is None:
+        return default
+    try:
+        value = sac[name]
+    except (KeyError, AttributeError):
+        return default
+    if value is None:
+        return default
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return default
+    return value if np.isfinite(value) else default
+
+
+def _component(tr):
+    """``"Z"``, ``"N"``, ``"E"`` or ``None`` from the channel code."""
+    channel = str(getattr(tr.stats, "channel", "") or "")
+    last = channel[-1:].upper()
+    if last == "Z":
+        return "Z"
+    if last in ("N", "1"):
+        return "N"
+    if last in ("E", "2"):
+        return "E"
+    return None
+
+
+def _reference_key(tr):
+    """Key that groups the three components of one event.
+
+    SAC reference time (``nzyear`` ... ``nzmsec``) is shared by the components
+    of one event even when their cut start differs. When those headers are
+    absent, the trace start time is used.
+    """
+    parts = [_sac_get(tr, n) for n in ("nzyear", "nzjday", "nzhour", "nzmin", "nzsec", "nzmsec")]
+    if all(p is not None for p in parts):
+        return ("sacref",) + tuple(parts)
+    return ("start", str(tr.stats.starttime))
+
+
+def _split_events(streams):
+    """Split the input into one list of traces per event."""
+    from obspy import Stream
+
+    if isinstance(streams, Stream):
+        groups = {}
+        order = []
+        for tr in streams:
+            key = _reference_key(tr)
+            if key not in groups:
+                groups[key] = []
+                order.append(key)
+            groups[key].append(tr)
+        return [groups[k] for k in order]
+    events = []
+    for item in streams:
+        if isinstance(item, Stream):
+            events.append(list(item))
+        else:
+            events.append(list(item))
+    return events
+
+
+def _event_label(traces):
+    for tr in traces:
+        name = getattr(tr.stats, "sac", None)
+        if name is not None:
+            try:
+                label = str(name["kevnm"]).strip()
+            except (KeyError, AttributeError):
+                label = ""
+            if label:
+                return label
+    try:
+        return str(traces[0].stats.starttime)
+    except Exception:
+        return "unknown event"
+
+
+def gather_from_stream(
+    streams,
+    *,
+    before_p: float = 120.0,
+    after_p: float = 300.0,
+    include_noise: float = 10.0,
+    nsewin: float = 60.0,
+    timedur: float = 150.0,
+    timeshift: float = 0.0,
+    filt: bool = True,
+    rotation: str = "zrt",
+    baz_range: tuple[float, float] = (0.0, 360.0),
+    dist_range: tuple[float, float] = (30.0, 90.0),
+    snr_range: tuple[float, float] = (2.0, 100.0),
+    pvel: float = 7.5,
+    svel: float | None = None,
+    detrend: bool = True,
+    resample_method: str = "spline",
+):
+    """Turn SAC traces or an ObsPy ``Stream`` into one :class:`Gather`.
+
+    The input is one ``Stream`` or a list of ``Stream``/trace lists, one per
+    event. A flat ``Stream`` is grouped by its SAC reference time, so the three
+    components of one event stay together. Each event is processed as
+    ``sac2matv3`` and ``loadsac3cRotSave`` do:
+
+    1. the Z and the two horizontal components are required; channels ``N``/``E``
+       and ``1``/``2`` are both accepted, and the component azimuths come from
+       ``CMPAZ``;
+    2. gaps (a component split into two traces), NaNs, unequal sample rates and
+       unequal lengths are checked. Unequal rates are resampled to the fastest
+       rate with the spline method of ``crisprf_resample.m``; unequal lengths
+       are padded or cut to the longest trace;
+    3. each trace is detrended (linear trend and mean);
+    4. the horizontal pair is rotated to R and T with its azimuths and the
+       event back azimuth;
+    5. the P time comes from the SAC ``T0`` header (seconds after the cut
+       start); the window ``[P - before_p, P + after_p]`` is cut, the SNR of Z
+       and R is computed as ``sac2matv3`` does, and ``shift_window`` cuts the
+       noise and signal windows and applies the 0.03 Hz high-pass;
+    6. events outside the back-azimuth, distance or SNR ranges are rejected,
+       and the rest are sorted by distance.
+
+    No event is dropped silently: every event not in the returned gather is in
+    the rejected table with its reason.
+
+    Parameters
+    ----------
+    streams : ObsPy Stream, list of Stream, or path
+        A folder or SAC file path is read with :func:`read_sac`.
+    before_p, after_p : float
+        Seconds kept before and after the P arrival.
+    include_noise, nsewin, timedur, timeshift, filt : float, bool
+        Passed to :func:`shift_window`.
+    rotation : {'zrt', 'lqt', 'psv', 'both', 'none'}
+        Extra rotations stored in ``Gather.extra``.
+    baz_range, dist_range, snr_range : tuple
+        QC ranges, the ``bazrnge``, ``distrnge`` and ``snrrnge`` of
+        ``a0_setupparameters.m``.
+    pvel, svel : float
+        Velocities for the LQT and P-SV rotations; ``svel`` defaults to
+        ``pvel / 1.7`` as in ``a0``.
+
+    Returns
+    -------
+    Gather
+        The kept events, sorted by distance.
+    list of dict
+        One row per rejected event: ``{"event": label, "reason": text}``.
+    """
+    from pathlib import Path
+
+    if isinstance(streams, (str, Path)):
+        streams = read_sac(streams)
+    events = _split_events(streams)
+    if svel is None:
+        svel = pvel / 1.7
+
+    kept = {"R": [], "T": [], "Z": [], "N": [], "L": [], "Q": [], "P": [], "S": [], "H": []}
+    dist, slow, baz, snrs, labels = [], [], [], [], []
+    rejected = []
+
+    for traces in events:
+        label = _event_label(traces)
+        by_comp = {}
+        duplicate = False
+        for tr in traces:
+            comp = _component(tr)
+            if comp is None:
+                continue
+            if comp in by_comp:
+                duplicate = True
+            else:
+                by_comp[comp] = tr
+        missing = [c for c in ("Z", "N", "E") if c not in by_comp]
+        if missing:
+            rejected.append({"event": label, "reason": "missing component " + ",".join(missing)})
+            continue
+        if duplicate:
+            rejected.append({"event": label, "reason": "duplicate component (gap or split trace)"})
+            continue
+
+        ztr, ntr, etr = by_comp["Z"], by_comp["N"], by_comp["E"]
+        rates = [float(tr.stats.delta) for tr in (ztr, ntr, etr)]
+        if min(rates) <= 0:
+            rejected.append({"event": label, "reason": "non-positive sample interval"})
+            continue
+        if max(rates) - min(rates) > 1e-9:
+            dt_new = min(rates)
+            resampled = []
+            for tr in (ztr, ntr, etr):
+                data = np.asarray(tr.data, dtype=float)
+                n_new = int(round(data.size * tr.stats.delta / dt_new))
+                told = np.arange(data.size) * tr.stats.delta
+                tnew = np.arange(n_new) * dt_new
+                resampled.append(resample_trace(told, data, tnew, method=resample_method))
+            n_common = max(x.size for x in resampled)
+            z = np.zeros(n_common)
+            n = np.zeros(n_common)
+            e = np.zeros(n_common)
+            z[: resampled[0].size] = resampled[0]
+            n[: resampled[1].size] = resampled[1]
+            e[: resampled[2].size] = resampled[2]
+            dt = dt_new
+        else:
+            lengths = [tr.stats.npts for tr in (ztr, ntr, etr)]
+            n_common = int(max(lengths))
+            z = np.zeros(n_common)
+            n = np.zeros(n_common)
+            e = np.zeros(n_common)
+            for out, tr in ((z, ztr), (n, ntr), (e, etr)):
+                data = np.asarray(tr.data, dtype=float)
+                out[: data.size] = data
+            dt = rates[0]
+
+        if not (np.all(np.isfinite(z)) and np.all(np.isfinite(n)) and np.all(np.isfinite(e))):
+            rejected.append({"event": label, "reason": "NaN or infinite sample"})
+            continue
+
+        ptime_hdr = _sac_get(ztr, "t0")
+        ptime = ptime_hdr if ptime_hdr is not None and ptime_hdr > 0 else before_p
+        i0 = int(_matlab_round((ptime - before_p) / dt))
+        i1 = int(_matlab_round((ptime + after_p) / dt))
+        if i0 < 0 or i1 > n_common or i1 <= i0:
+            span = n_common * dt
+            rejected.append(
+                {"event": label, "reason": f"P window {ptime:.1f}s not inside a {span:.1f}s trace"}
+            )
+            continue
+        z, n, e = z[i0:i1], n[i0:i1], e[i0:i1]
+
+        if detrend:
+            z = detrend_traces(z)
+            n = detrend_traces(n)
+            e = detrend_traces(e)
+
+        cmpaz_n = _sac_get(ntr, "cmpaz", 0.0)
+        cmpaz_e = _sac_get(etr, "cmpaz", 90.0)
+        if cmpaz_n > cmpaz_e:
+            n, e = e, n
+            cmpaz_n, cmpaz_e = cmpaz_e, cmpaz_n
+        baz_ev = _sac_get(ztr, "baz")
+        if baz_ev is None:
+            rejected.append({"event": label, "reason": "no BAZ header"})
+            continue
+        dist_ev = _sac_get(ztr, "gcarc")
+        if dist_ev is None:
+            rejected.append({"event": label, "reason": "no GCARC header"})
+            continue
+        slow_ev = _sac_get(ztr, "user0")
+        if slow_ev is None:
+            rejected.append({"event": label, "reason": "no USER0 (slowness) header"})
+            continue
+        slow_ev = slow_ev / 6371.0
+
+        r, t = rotate_zne_to_zrt(n, e, (cmpaz_n, cmpaz_e), baz_ev)
+        snr_ev = min(snr(z, before_p, dt), snr(r, before_p, dt))
+
+        try:
+            rw, tw, zw, nw, _ = shift_window(
+                z.reshape(-1, 1), r.reshape(-1, 1), t.reshape(-1, 1), dt,
+                nsewin=nsewin, ptime=before_p, include_noise=include_noise,
+                timedur=timedur, timeshift=timeshift, filt=filt,
+            )
+        except ValueError as exc:
+            rejected.append({"event": label, "reason": f"window: {exc}"})
+            continue
+
+        kept["R"].append(rw[:, 0])
+        kept["T"].append(tw[:, 0])
+        kept["Z"].append(zw[:, 0])
+        kept["N"].append(nw[:, 0])
+        if rotation in ("lqt", "both"):
+            L, Q, _ = rotate_lqt(zw, rw, tw, np.array([slow_ev]), pvel)
+            kept["L"].append(L[:, 0])
+            kept["Q"].append(Q[:, 0])
+        if rotation in ("psv", "both"):
+            P, S, H = rotate_psv(zw, rw, tw, np.array([slow_ev]), pvel, svel)
+            kept["P"].append(P[:, 0])
+            kept["S"].append(S[:, 0])
+            kept["H"].append(H[:, 0])
+        dist.append(dist_ev)
+        slow.append(slow_ev)
+        baz.append(baz_ev)
+        snrs.append(snr_ev)
+        labels.append(label)
+
+    if not kept["R"]:
+        return (
+            Gather(
+                np.zeros((1, 0)), np.zeros((1, 0)), np.zeros((1, 0)), np.zeros((1, 0)),
+                0.0, np.zeros(0), np.zeros(0), np.zeros(0), np.zeros(1), ptime=before_p,
+            ),
+            rejected,
+        )
+
+    R = np.column_stack(kept["R"])
+    T = np.column_stack(kept["T"])
+    Z = np.column_stack(kept["Z"])
+    N = np.column_stack(kept["N"])
+    dist = np.asarray(dist, dtype=float)
+    slow = np.asarray(slow, dtype=float)
+    baz = np.asarray(baz, dtype=float)
+    snrs = np.asarray(snrs, dtype=float)
+
+    idx = select(baz, dist, snrs, baz_range, dist_range, snr_range)
+    keep_set = set(idx.tolist())
+    for j in range(dist.size):
+        if j not in keep_set:
+            reasons = []
+            if not baz_range[0] <= baz[j] <= baz_range[1]:
+                reasons.append(f"baz {baz[j]:.1f} outside {baz_range}")
+            if not dist_range[0] <= dist[j] <= dist_range[1]:
+                reasons.append(f"distance {dist[j]:.2f} outside {dist_range}")
+            if not snr_range[0] <= snrs[j] <= snr_range[1]:
+                reasons.append(f"SNR {snrs[j]:.2f} outside {snr_range}")
+            rejected.append({"event": labels[j], "reason": "; ".join(reasons)})
+
+    extra = {}
+    for name in ("L", "Q", "P", "S", "H"):
+        if kept[name]:
+            extra[name] = np.column_stack(kept[name])[:, idx]
+    time = dt * np.arange(R.shape[0])
+    gather = Gather(
+        R[:, idx], T[:, idx], Z[:, idx], N[:, idx], dt, dist[idx], slow[idx],
+        baz[idx], time, snr=snrs[idx], ptime=before_p, extra=extra,
+    )
+    return gather, rejected

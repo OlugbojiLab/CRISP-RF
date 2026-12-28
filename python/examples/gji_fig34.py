@@ -45,13 +45,6 @@ so ``src/crisprf`` is untouched.
 from __future__ import annotations
 
 import numpy as np
-from scipy.signal import detrend
-
-from crisprf.mask import kdiag_mask
-from crisprf.radon import _band_edges, least_squares, parabolic_kernel
-from crisprf.sparse import srtis
-from crisprf.synth import gji_noise
-from crisprf.times import get_q_t
 
 __all__ = [
     "FIG3_MODEL",
@@ -59,8 +52,6 @@ __all__ = [
     "FIG4_MODEL",
     "PAPER_MASK_MODEL",
     "PARAMS",
-    "fig3_data",
-    "fig4_data",
     "plot_fig3",
     "plot_fig4",
 ]
@@ -181,140 +172,8 @@ def page_cmap():
     return ListedColormap(np.asarray(PAGE_BAR, float) / 255.0, name="gji_page_bar")
 
 
-def _gaussian_pulse(t, t0, sigma):
-    return np.exp(-(((t - t0) / sigma) ** 2))
-
-
-def fig3_data(cfg=None):
-    """Synthetic Radon model and its two receiver-function panels (Fig. 3)."""
-    cfg = PARAMS["fig3"] if cfg is None else cfg
-    H, Vp, Vs = FIG3_MODEL["H"], FIG3_MODEL["Vp"], FIG3_MODEL["Vs"]
-    q, tau = get_q_t(H, Vp, Vs)
-
-    dt, nt = cfg["dt"], cfg["nt"]
-    t = np.arange(nt) * dt
-    p = np.linspace(*cfg["p"], cfg["np"])
-    qs = np.linspace(-cfg["qabs"], cfg["qabs"], cfg["nq"])
-
-    # Radon model: three Gaussian pulses per phase, three q rows each
-    # (Fig3_RadonForward.m lines 63-87).
-    M = np.zeros((cfg["nq"], nt))
-    for i in range(3):
-        for j in range(3):
-            amp = FIG3_AMP[i, j]
-            if amp == 0:
-                continue
-            w = abs(amp) * _gaussian_pulse(t, tau[i, j], cfg["sigma"])
-            if amp < 0:
-                w = -w
-            idx = int(np.argmax(qs > q[i, j]))
-            M[idx - 1 : idx + 2, :] = w
-    M = M / np.abs(M).max()
-
-    d = forward_radon_freq_local(M.T, dt, p, qs, cfg)
-    Mf = np.array(M, copy=True)
-    Mf[qs < 0, :] = 0.0
-    d_filt = forward_radon_freq_local(Mf.T, dt, p, qs, cfg)
-
-    return {
-        "t": t,
-        "p": p,
-        "qs": qs,
-        "q": q,
-        "tau": tau,
-        "M": M,
-        "d": d.T,
-        "d_filt": d_filt.T,
-        "stack": d.mean(axis=1),
-        "stack_filt": d_filt.mean(axis=1),
-    }
-
-
-def forward_radon_freq_local(m, dt, p, qs, cfg, mode="corrected"):
-    """Band-limited forward Radon transform (GJI eqs. 5, 6b), thin wrapper."""
-    from crisprf.radon import forward_radon_freq
-
-    return forward_radon_freq(
-        m, dt, p, qs, order=2, flow=0.0, fhigh=1.0 / (2.0 * dt), mode=mode
-    )
-
-
-# --- Figure 4 and S7 ------------------------------------------------------
-def fig4_data(noisy=True, cfg=None):
-    """Synthetic RF gather, damped-LS model, SRTIS model and filtered data."""
-    cfg = PARAMS["fig4"] if cfg is None else cfg
-    H, Vp, Vs = FIG4_MODEL["H"], FIG4_MODEL["Vp"], FIG4_MODEL["Vs"]
-    dt, nt = cfg["dt"], cfg["nt"]
-    t = np.arange(nt) * dt
-    p = np.linspace(*cfg["p"], cfg["np"])
-    dist = np.linspace(*cfg["dist"], cfg["np"])
-    qs = np.linspace(-cfg["qabs"], cfg["qabs"], cfg["nq"])
-
-    # Fig. 4/S7 input: adjoint Radon transform of the Fig. 3 Radon model
-    # (paper Section 4), on the get_q_t q/tau and the gauswvlet pulse.
-    q, tau = get_q_t(H, Vp, Vs)
-    qg = np.linspace(-1000.0, 1000.0, 200)
-    M = np.zeros((qg.size, nt))
-    for i in range(3):
-        for j in range(3):
-            amp = FIG3_AMP[i, j]
-            if amp == 0:
-                continue
-            w = amp * np.exp(-((t - tau[i, j]) ** 2) / (2.0 * cfg["sigma"] ** 2))
-            idx = int(np.argmax(qg > q[i, j]))
-            M[idx - 1:idx + 2, :] = w
-    M = M / np.abs(M).max()
-    tx = forward_radon_freq_local(M.T, dt, p, qg, cfg).T
-    tx = cfg["scale"] * tx
-    if noisy:
-        rng = np.random.default_rng(cfg["seed"])
-        tx = gji_noise(
-            tx, dt, cfg["n_bad"], cfg["bs2n"], cfg["s2n"],
-            band=cfg["noise_band"], rng=rng,
-        )
-    d = np.array([detrend(row) for row in tx])
-    d = d - d.mean(axis=1, keepdims=True)
-    d = d.T  # (nt, np)
-
-    nfft = 2 * 2 ** int(np.ceil(np.log2(nt)))
-    kernel = parabolic_kernel(p, qs, nfft, dt)
-    ilow, ihigh = _band_edges(nfft, dt, cfg["fmin"], cfg["fmax"])
-    _, m0 = least_squares(kernel, np.fft.fft(d, nfft, axis=0), nt, ilow, ihigh, mu=cfg["mu"])
-
-    mask, qref = kdiag_mask(
-        m0.T, t, qs, PAPER_MASK_MODEL["H"], PAPER_MASK_MODEL["Vp"],
-        PAPER_MASK_MODEL["Vs"], PAPER_MASK_MODEL["target"], band=cfg["mask_band"],
-    )
-    R = srtis(
-        d, dt, p, qs, mu=cfg["mu"],
-        alpha=cfg["alpha_noisy"] if noisy else cfg["alpha"], tstep=cfg["tstep"],
-        maxiter=cfg["maxiter"], Kmask=mask.T, fmin=cfg["fmin"], fmax=cfg["fmax"],
-    )
-    d_filt = R.dfilt if R.dfilt is not None else d
-
-    return {
-        "t": t,
-        "p": p,
-        "dist": dist,
-        "qs": qs,
-        "d": d.T,
-        "tx": tx,
-        "m0": m0,
-        "m": R.mk1,
-        "m_mask": R.mmask,
-        "d_filt": d_filt.T,
-        "mask": mask.T,
-        "qref": qref,
-        "stack": d.mean(axis=1),
-        "stack_filt": d_filt.mean(axis=1),
-    }
-
-
 # --- plotting -------------------------------------------------------------
 def _plt():
-    import matplotlib
-
-    matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
     return plt

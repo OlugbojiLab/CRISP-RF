@@ -174,3 +174,46 @@ def test_lambda_scan_t0_is_an_argument():
     a = lambda_scan(*args, 6.025, 7.8, 0.5, qs=g["qs"].ravel())
     b = lambda_scan(*args, 6.050, 7.8, 0.5, qs=g["qs"].ravel())
     assert not np.allclose(a.stack[0], b.stack[0])
+
+
+def test_synth70_filtered_stack_trough_golden():
+    """The stack a user reads: the MATLAB filtered gather gives 7.35 s.
+
+    This uses the golden ``dfilt`` (the solver's own output), so it tests the
+    migration and stacking, not the solver. It passes on every supported
+    NumPy; NumPy 2.1.3 on Python 3.14 predates that support, reuses large
+    arrays taken as temporaries, and gives wrong results, which is why
+    ``pyproject.toml`` requires NumPy 2.3.2 there.
+    """
+    from crisprf import migrate_and_stack_rf
+
+    g = load("synth70_srtisTrace.mat")
+    t = g["t"].ravel()
+    stack, _ = migrate_and_stack_rf(
+        g["dfilt"].T, t, g["rayP"].ravel(),
+        [20.0, 50.0, 0.0], [6.3, 8.1, 7.9], [3.6, 4.5, 4.275], 2,
+    )
+    win = (t > 7.0) & (t < 9.0)
+    trough = float(t[win][np.argmin(stack[win])])
+    assert abs(trough - 7.35) <= 0.05
+
+
+def test_synth70_pws_trough_golden():
+    """The final panel a user reads: the PWS trough is 7.375 s.
+
+    Uses the golden ``d`` and ``dfilt``, so it tests the migration and the
+    phase-weighted stack, not the solver. The test passes on every supported
+    NumPy; NumPy 2.1.3 on Python 3.14 is not supported (see
+    ``pyproject.toml``).
+    """
+    from crisprf import mig_pws
+
+    g = load("synth70_srtisTrace.mat")
+    t = g["t"].ravel()
+    pws, _, _ = mig_pws(
+        g["d"].T, g["dfilt"].T, t, g["rayP"].ravel(),
+        [20.0, 50.0, 0.0], [6.3, 8.1, 7.9], [3.6, 4.5, 4.275], 2,
+    )
+    win = (t > 7.0) & (t < 9.0)
+    trough = float(t[win][np.argmin(pws[win])])
+    assert abs(trough - 7.375) <= 0.05

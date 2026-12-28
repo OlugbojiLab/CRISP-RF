@@ -1,0 +1,280 @@
+"""Tests for the chain: defaults, the KMBL filter, notebook 06 and the CLI run."""
+
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+import scipy.io as sio
+from conftest import EXAMPLES, relmax
+
+from crisprf import (
+    DEFAULTS,
+    deconvolve,
+    filter_rf,
+    kdiag_mask,
+    make_bins,
+    mig_pws,
+    migrate_and_stack_rf,
+    preprocess_events,
+    receiver_functions,
+    run,
+    slowness_at_edges,
+    srtis_trace,
+)
+from crisprf.preprocess import detrend_traces, rotate_zne_to_zrt, shift_window
+
+QS_GJI = np.linspace(-3000.0, 3000.0, 400)
+H_GJI = [31.0, 34.0, 0.0]
+VP_GJI = [6.4, 8.1, 8.0]
+VS_GJI = [3.85, 4.5, 4.3]
+
+
+def test_defaults_match_a0():
+    assert DEFAULTS["before_p"] == 120.0
+    assert DEFAULTS["after_p"] == 300.0
+    assert DEFAULTS["baz_range"] == (0.0, 360.0)
+    assert DEFAULTS["dist_range"] == (30.0, 90.0)
+    assert DEFAULTS["snr_range"] == (2.0, 100.0)
+    assert DEFAULTS["nsewin"] == 90.0
+    assert DEFAULTS["timedur"] == 120.0
+    assert DEFAULTS["pvel"] == 7.5
+    assert DEFAULTS["svel"] == pytest.approx(7.5 / 1.7)
+    assert DEFAULTS["fcut"] == 1.5
+    assert (DEFAULTS["binmin"], DEFAULTS["binmax"]) == (30.0, 80.0)
+    assert (DEFAULTS["bindelta"], DEFAULTS["binwidth"]) == (1.0, 5.0)
+    assert (DEFAULTS["taper_nw"], DEFAULTS["taper_k"]) == (2.5, 2)
+    assert (DEFAULTS["qmin"], DEFAULTS["qmax"], DEFAULTS["nq"]) == (-3000.0, 3000.0, 400)
+    assert (DEFAULTS["fmin"], DEFAULTS["fmax"]) == (0.0, 10.0)
+    assert (DEFAULTS["mu"], DEFAULTS["alpha"]) == (50.0, 0.01)
+    assert (DEFAULTS["tstep"], DEFAULTS["maxiter"]) == (0.5, 30)
+    assert DEFAULTS["H"] == (31.0, 34.0, 0.0)
+    assert DEFAULTS["Vp"] == (6.4, 8.1, 8.0)
+    assert DEFAULTS["Vs"] == (3.85, 4.5, 4.3)
+    assert DEFAULTS["target"] == 2
+    assert DEFAULTS["twin"] == (0.0, 20.0)
+
+
+def test_filter_rf_kmbl_matches_notebook02():
+    g = sio.loadmat(EXAMPLES / "nb02_AU_KMBL_RF.mat")
+    t = g["time"].ravel()
+    d = g["radRF"].astype(float).T
+    ray_p = g["bin"][:, 1]
+    dt = t[1] - t[0]
+    for i in range(d.shape[0]):
+        d[i] = detrend_traces(d[i].reshape(-1, 1))[:, 0]
+
+    K, _ = kdiag_mask(np.zeros((QS_GJI.size, t.size)), t, QS_GJI,
+                      H_GJI, VP_GJI, VS_GJI, 2)
+    R, _trace = srtis_trace(d.T, dt, ray_p, QS_GJI, fmin=0, fmax=10, mu=50,
+                            alpha=0.01, tstep=0.5, maxiter=30, Kmask=K.T)
+
+    got = filter_rf(
+        g["radRF"].astype(float).T, t, ray_p,
+        model={"H": H_GJI, "Vp": VP_GJI, "Vs": VS_GJI, "target": 2},
+        solver="srtis", qs=QS_GJI, fmin=0, fmax=10, mu=50, alpha=0.01,
+        tstep=0.5, maxiter=30, mask_band=(-50.0, 50.0), t_window=None,
+    )
+    assert relmax(got.model, R.mk1) < 1e-12
+    assert relmax(got.m0, R.m0) < 1e-12
+    assert relmax(got.masked_model, R.mk1 * K.T) < 1e-12
+    assert relmax(got.rebuilt, R.dfilt.T) < 1e-12
+    raw_stack, _ = migrate_and_stack_rf(d, t, ray_p, H_GJI, VP_GJI, VS_GJI, 2)
+    assert relmax(got.stack, raw_stack) < 1e-12
+    pws, _, _ = mig_pws(d, R.dfilt.T, t, ray_p, H_GJI, VP_GJI, VS_GJI, 2)
+    assert relmax(got.pws, pws) < 1e-12
+
+
+def _demo_streams():
+    from obspy import Stream, Trace, UTCDateTime
+    from obspy.core.util.attribdict import AttribDict
+
+    d = np.load(EXAMPLES / "waveforms_demo.npz")
+    streams = []
+    for k in range(d["z"].shape[0]):
+        traces = []
+        for comp, key in (("Z", "z"), ("N", "n"), ("E", "e")):
+            tr = Trace(data=d[key][k].copy())
+            tr.stats.network = "CN"
+            tr.stats.station = "GGN"
+            tr.stats.location = "00"
+            tr.stats.channel = f"BH{comp}"
+            tr.stats.starttime = UTCDateTime("2020-01-01T00:00:00") + 3600 * k
+            tr.stats.delta = float(d["dt"])
+            tr.stats.sac = AttribDict()
+            tr.stats.sac.t0 = 120.0
+            tr.stats.sac.gcarc = float(d["dist"][k])
+            tr.stats.sac.baz = float(d["baz"][k])
+            tr.stats.sac.user0 = float(d["slow"][k]) * 6371.0
+            tr.stats.sac.cmpaz = float(d["cmpaz"][k][0 if comp == "N" else 1])
+            traces.append(tr)
+        streams.append(Stream(traces))
+    return d, streams
+
+
+def test_preprocess_events_matches_notebook06():
+    d, streams = _demo_streams()
+    gather, rejected = preprocess_events(
+        streams, before_p=120.0, after_p=150.0, include_noise=10.0,
+        nsewin=60.0, timedur=150.0, snr_range=(0.0, 1.0e9),
+    )
+    assert rejected == []
+    dt = float(d["dt"])
+    R, T, Z, N = [], [], [], []
+    for k in range(d["z"].shape[0]):
+        z = detrend_traces(d["z"][k])
+        n = detrend_traces(d["n"][k])
+        e = detrend_traces(d["e"][k])
+        r, t = rotate_zne_to_zrt(n, e, tuple(d["cmpaz"][k]), float(d["baz"][k]))
+        r, t, zz, nn, _ = shift_window(
+            z.reshape(-1, 1), r.reshape(-1, 1), t.reshape(-1, 1), dt,
+            nsewin=60.0, ptime=120.0, include_noise=10.0, timedur=150.0,
+            timeshift=0.0, filt=True,
+        )
+        R.append(r[:, 0])
+        T.append(t[:, 0])
+        Z.append(zz[:, 0])
+        N.append(nn[:, 0])
+    np.testing.assert_array_equal(gather.R, np.column_stack(R))
+    np.testing.assert_array_equal(gather.T, np.column_stack(T))
+    np.testing.assert_array_equal(gather.Z, np.column_stack(Z))
+    np.testing.assert_array_equal(gather.N, np.column_stack(N))
+
+
+def test_receiver_functions_matches_notebook06():
+    d, streams = _demo_streams()
+    gather, _ = preprocess_events(
+        streams, before_p=120.0, after_p=150.0, include_noise=10.0,
+        nsewin=60.0, timedur=150.0, snr_range=(0.0, 1.0e9),
+    )
+    table = make_bins(gather.distance, gather.slowness, 30.0, 90.0, 1.0, 8.0)
+    expected = deconvolve(
+        *gather.decon_inputs(), method="etmt", window=10.0, overlap=0.75,
+        fcut=1.5, binedge=table.distance_edges, deltabin=8.0,
+    )
+    got = receiver_functions(
+        gather, method="etmt", fcut=1.5, window=10.0, overlap=0.75,
+        p=2.5, k=2, binmin=30.0, binmax=90.0, bindelta=1.0, binwidth=8.0,
+    )
+    # Both calls run the same chain, so the arrays must be bit-identical;
+    # assert_array_equal also treats matching NaNs as equal.
+    np.testing.assert_array_equal(got.rad_rf, expected.rad_rf)
+    np.testing.assert_array_equal(got.trans_rf, expected.trans_rf)
+    np.testing.assert_array_equal(got.var_r, expected.var_r)
+    np.testing.assert_array_equal(got.var_t, expected.var_t)
+    np.testing.assert_array_equal(got.time, expected.time)
+    np.testing.assert_array_equal(got.bin[:, 0], expected.bin[:, 0])
+    # decon_inputs passes the slowness positionally, so notebook 06 also fills
+    # the bin slowness column; the two must be identical.
+    np.testing.assert_array_equal(got.bin[:, 1], expected.bin[:, 1])
+    np.testing.assert_allclose(
+        got.bin[:, 1],
+        slowness_at_edges(gather.distance, gather.slowness, table.distance_edges),
+        rtol=1e-12,
+    )
+
+
+def test_receiver_functions_etmt_needs_a_window():
+    _, streams = _demo_streams()
+    gather, _ = preprocess_events(
+        streams, before_p=120.0, after_p=150.0, include_noise=10.0,
+        nsewin=60.0, timedur=150.0, snr_range=(0.0, 1.0e9),
+    )
+    with pytest.raises(ValueError, match="window"):
+        receiver_functions(gather, method="etmt", fcut=1.5)
+
+
+def test_run_from_config_repository_data(tmp_path):
+    cfg = {
+        "name": "kmbl",
+        "output_dir": str(tmp_path),
+        "source": {"rf_file": str(EXAMPLES / "nb02_AU_KMBL_RF.mat")},
+        "params": {"filter_twin": None},
+    }
+    result = run(cfg)
+    from pathlib import Path
+
+    for path in (result.rf_path, result.filtered_path, result.params_path):
+        assert Path(path).is_file()
+    for path in result.figures.values():
+        assert Path(path).is_file()
+    assert set(result.figures) == {"rf", "radon", "stack"}
+    record = json.loads(open(result.params_path, encoding="utf-8").read())
+    assert record["filter"]["solver"] == "srtis"
+    assert record["filter"]["mask_band"] == [-50.0, 50.0]
+    assert record["rejected"] == []
+    assert record["figure"]["crust"] is None, "no default earth model for the figure"
+    assert result.decon is not None and result.decon.rad_rf.shape == (1001, 80)
+
+
+def test_run_with_crust_draws_and_records_the_predicted_lines(tmp_path):
+    cfg = {
+        "name": "crust",
+        "output_dir": str(tmp_path),
+        "source": {"rf_file": str(EXAMPLES / "nb02_AU_KMBL_RF.mat")},
+        "params": {"filter_twin": None},
+        "crust": {"H": [31.0, 34.0, 0.0], "Vp": [6.4, 8.1, 8.0],
+                  "Vs": [3.85, 4.5, 4.3]},
+    }
+    result = run(cfg)
+    record = json.loads(open(result.params_path, encoding="utf-8").read())
+    assert record["figure"]["crust"]["H"] == [31.0, 34.0, 0.0]
+    assert record["figure"]["crust"]["target"] == 1, "the Moho is the default target"
+    assert Path(result.figures["rf"]).is_file()
+
+
+def test_run_preset_leaves_a_choice_open(tmp_path):
+    cfg = {
+        "name": "open",
+        "output_dir": str(tmp_path),
+        "preset": "jgr2024",
+        "source": {"rf_file": str(EXAMPLES / "nb02_AU_KMBL_RF.mat")},
+        "params": {"filter_twin": None, "lam": 0.8},
+    }
+    with pytest.raises(ValueError, match="leaves mask_band open"):
+        run(cfg)
+
+
+def test_preset_supplies_solver_and_mask(tmp_path):
+    """The GJI preset records both, so no explicit value is needed."""
+    cfg = {
+        "name": "gji",
+        "output_dir": str(tmp_path),
+        "preset": "gji2023",
+        "source": {"rf_file": str(EXAMPLES / "nb02_AU_KMBL_RF.mat")},
+        "params": {"filter_twin": None},
+    }
+    result = run(cfg)
+    assert result.filtered.params["solver"] == "srtis"
+    assert result.filtered.params["mask_band"] == [-50.0, 50.0]
+
+
+def test_run_saves_radon_and_pws_matches_notebook02(tmp_path):
+    """The run keeps the Radon products, and the SRTIS PWS trough is 12.550 s.
+
+    Notebook 02 (``02_srtis_step_by_step_KMBL.ipynb``) finds the migrated PWS
+    trough of the SRTIS result at 12.550 s in the 11-14 s window; its own
+    tolerance is one sample, 0.025 s.
+    """
+    from pathlib import Path
+
+    cfg = {
+        "name": "kmbl",
+        "output_dir": str(tmp_path),
+        "source": {"rf_file": str(EXAMPLES / "nb02_AU_KMBL_RF.mat")},
+        "params": {"filter_twin": None},
+    }
+    result = run(cfg)
+    assert result.radon_path and Path(result.radon_path).is_file()
+    z = np.load(result.radon_path)
+    for key in ("model", "m0", "mask", "tau", "q", "stack", "filtered_stack", "pws"):
+        assert key in z, f"{key} missing from {result.radon_path}"
+    tau, q, pws = z["tau"], z["q"], z["pws"]
+    assert z["model"].shape == (tau.size, q.size)
+    assert z["mask"].shape == (q.size, tau.size)
+    assert z["stack"].shape == tau.shape
+    assert z["filtered_stack"].shape == tau.shape
+    assert pws.shape == tau.shape
+    win = (tau > 11.0) & (tau < 14.0)
+    trough = float(tau[win][np.argmin(pws[win])])
+    assert abs(trough - 12.550) <= 0.025

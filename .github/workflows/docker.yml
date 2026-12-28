@@ -44,10 +44,12 @@ jobs:
             -v "$RUNNER_TEMP/executed:/executed" \
             crisprf-v01-test:ci \
             bash -c 'cd /opt/crisprf/examples && for nb in \
+              00_gji_figures_3_4.ipynb \
               01_synthetic_70km_thin_crust.ipynb \
               02_srtis_step_by_step_KMBL.ipynb \
               03_shallow_real_KOM_PSA00_SRDT.ipynb \
-              06_waveforms_to_receiver_function.ipynb; do \
+              06_waveforms_to_receiver_function.ipynb \
+              07_srtis_vs_srtfista.ipynb; do \
               jupyter nbconvert --to notebook --execute "$nb" --output-dir /executed; \
             done'
 

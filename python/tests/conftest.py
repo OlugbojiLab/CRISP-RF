@@ -19,6 +19,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 DATA = Path(__file__).resolve().parent / "data"
+EXAMPLES = ROOT / "examples" / "data"
 
 
 def load(name):

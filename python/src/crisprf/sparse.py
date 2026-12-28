@@ -317,6 +317,17 @@ def srtis(
     SrtisResult
         ``m0`` (starting model), ``mk1`` (model after the last unmasked step),
         ``dfilt`` (rebuilt data from the masked model) and ``mmask``.
+
+    Notes
+    -----
+    The shrinkage threshold is an absolute amplitude: it scales
+    ``max|z| / max(z)`` by ``alpha (K - k) / K`` but does not normalise the
+    input, so the model and the result depend on the amplitude of ``d``. No
+    automatic scaling is applied. Feed receiver functions in the units you
+    intend to interpret. On the AU.KMBL gather in the repository examples,
+    with the GJI mask and the defaults above, multiplying the input by 1, 2,
+    5 and 10 moves the nonzero share of the masked model from 0.31 to 0.56,
+    0.76 and 0.85.
     """
     nt, nq = np.shape(d)[0], np.asarray(qs).size
     if Kmask is None:
@@ -487,6 +498,15 @@ def fista(
 
     The starting model equals :func:`crisprf.radon.least_squares` with the same
     ``mu`` and band.
+
+    Notes
+    -----
+    The soft threshold is ``step * lam``, an absolute amplitude: the model and
+    the result depend on the amplitude of ``d``, and no automatic scaling is
+    applied. On the AU.KMBL gather in the repository examples, with the
+    defaults above (``lam=0.8``), multiplying the input by 1, 2, 5 and 10
+    moves the nonzero share of the model from 0.05 to 0.12, 0.28 and 0.42;
+    feed receiver functions in the units you intend to interpret.
     """
     return _fista_core(
         d, dt, rayP, q, flow, fhigh, lam, mu, maxiter, order, (), seed, b0, False

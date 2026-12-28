@@ -16,11 +16,13 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-        python: ["3.10", "3.11", "3.12", "3.13"]
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
         numpy: ["1.26.*", "2.*"]
         exclude:
-          # NumPy 1.26 has no Python 3.13 wheels.
+          # NumPy 1.26 has no Python 3.13 or 3.14 wheels.
           - python: "3.13"
+            numpy: "1.26.*"
+          - python: "3.14"
             numpy: "1.26.*"
     steps:
       - uses: actions/checkout@v4
@@ -64,12 +66,15 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install "./python[examples]"
-      - name: Execute the three example notebooks
+      - name: Execute the example notebooks
         working-directory: python/examples
         run: |
-          for nb in 01_synthetic_70km_thin_crust.ipynb \
+          for nb in 00_gji_figures_3_4.ipynb \
+                    01_synthetic_70km_thin_crust.ipynb \
                     02_srtis_step_by_step_KMBL.ipynb \
-                    03_shallow_real_KOM_PSA00_SRDT.ipynb; do
+                    03_shallow_real_KOM_PSA00_SRDT.ipynb \
+                    06_waveforms_to_receiver_function.ipynb \
+                    07_srtis_vs_srtfista.ipynb; do
             jupyter nbconvert --to notebook --execute "$nb" \
               --output-dir "$RUNNER_TEMP/executed"
           done

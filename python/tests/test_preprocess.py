@@ -412,3 +412,187 @@ def test_read_real_allcomp(tmp_path):
     np.testing.assert_array_equal(h.distance, g.distance)
     np.testing.assert_array_equal(h.slowness, g.slowness)
     np.testing.assert_array_equal(h.back_azimuth, g.back_azimuth)
+
+
+# ---------------------------------------------------------------------------
+# SAC files and ObsPy Streams (sac2matv3, loadsac3cRotSave)
+# ---------------------------------------------------------------------------
+from obspy import Stream, Trace, UTCDateTime  # noqa: E402
+from obspy.core.util.attribdict import AttribDict  # noqa: E402
+
+
+def _demo_data():
+    import numpy as np
+    from conftest import EXAMPLES
+
+    return np.load(EXAMPLES / "waveforms_demo.npz")
+
+
+def _demo_streams():
+    d = _demo_data()
+    streams = []
+    for k in range(d["z"].shape[0]):
+        traces = []
+        for comp, key in (("Z", "z"), ("N", "n"), ("E", "e")):
+            tr = Trace(data=d[key][k].copy())
+            tr.stats.network = "CN"
+            tr.stats.station = "GGN"
+            tr.stats.location = "00"
+            tr.stats.channel = f"BH{comp}"
+            tr.stats.starttime = UTCDateTime("2020-01-01T00:00:00") + 3600 * k
+            tr.stats.delta = float(d["dt"])
+            tr.stats.sac = AttribDict()
+            tr.stats.sac.t0 = 120.0
+            tr.stats.sac.gcarc = float(d["dist"][k])
+            tr.stats.sac.baz = float(d["baz"][k])
+            tr.stats.sac.user0 = float(d["slow"][k]) * 6371.0
+            tr.stats.sac.cmpaz = float(d["cmpaz"][k][0 if comp == "N" else 1])
+            traces.append(tr)
+        streams.append(Stream(traces))
+    return d, streams
+
+
+def _notebook06_arrays(d):
+    import numpy as np
+
+    dt = float(d["dt"])
+    R, T, Z, N = [], [], [], []
+    for k in range(d["z"].shape[0]):
+        z = pp.detrend_traces(d["z"][k])
+        n = pp.detrend_traces(d["n"][k])
+        e = pp.detrend_traces(d["e"][k])
+        r, t = pp.rotate_zne_to_zrt(n, e, tuple(d["cmpaz"][k]), float(d["baz"][k]))
+        r, t, zz, nn, tt = pp.shift_window(
+            z.reshape(-1, 1), r.reshape(-1, 1), t.reshape(-1, 1), dt,
+            nsewin=60.0, ptime=120.0, include_noise=10.0, timedur=150.0,
+            timeshift=0.0, filt=True,
+        )
+        R.append(r[:, 0])
+        T.append(t[:, 0])
+        Z.append(zz[:, 0])
+        N.append(nn[:, 0])
+    return (
+        np.column_stack(R), np.column_stack(T), np.column_stack(Z),
+        np.column_stack(N), tt,
+    )
+
+
+def test_read_sac_roundtrip(tmp_path):
+    _, streams = _demo_streams()
+    for tr in streams[0]:
+        tr.write(str(tmp_path / f"{tr.stats.channel}.SAC"), format="SAC")
+    st = pp.read_sac(tmp_path)
+    assert len(st) == 3
+    by_comp = {tr.stats.channel[-1]: tr for tr in st}
+    original = {tr.stats.channel[-1]: tr for tr in streams[0]}
+    for comp in ("Z", "N", "E"):
+        np.testing.assert_allclose(by_comp[comp].data, original[comp].data, rtol=0, atol=0)
+        assert by_comp[comp].stats.sac.gcarc == pytest.approx(
+            original[comp].stats.sac.gcarc, rel=1e-6
+        )
+        assert by_comp[comp].stats.sac.baz == pytest.approx(
+            original[comp].stats.sac.baz, rel=1e-6
+        )
+        assert by_comp[comp].stats.sac.t0 == pytest.approx(120.0, rel=1e-6)
+
+
+def test_gather_from_stream_matches_notebook06():
+    d, streams = _demo_streams()
+    gather, rejected = pp.gather_from_stream(
+        streams,
+        before_p=120.0, after_p=150.0, include_noise=10.0, nsewin=60.0,
+        timedur=150.0, filt=True, rotation="zrt",
+        dist_range=(30.0, 90.0), snr_range=(0.0, 1.0e9),
+    )
+    assert rejected == []
+    R, T, Z, N, tt = _notebook06_arrays(d)
+    np.testing.assert_allclose(gather.R, R, rtol=0, atol=0)
+    np.testing.assert_allclose(gather.T, T, rtol=0, atol=0)
+    np.testing.assert_allclose(gather.Z, Z, rtol=0, atol=0)
+    np.testing.assert_allclose(gather.N, N, rtol=0, atol=0)
+    np.testing.assert_allclose(gather.time, tt, rtol=0, atol=0)
+    np.testing.assert_allclose(gather.distance, d["dist"], rtol=0, atol=1e-12)
+    np.testing.assert_allclose(gather.slowness, d["slow"], rtol=1e-12, atol=0)
+
+
+def test_gather_from_stream_groups_a_flat_stream_by_reference_time():
+    _, streams = _demo_streams()
+    flat = Stream()
+    for tr in streams[0]:
+        flat += tr
+    gather, rejected = pp.gather_from_stream(
+        flat, before_p=120.0, after_p=150.0, include_noise=10.0, nsewin=60.0,
+        timedur=150.0, dist_range=(30.0, 90.0), snr_range=(0.0, 1.0e9),
+    )
+    assert rejected == []
+    assert gather.nevents == 1
+
+
+def test_gather_from_stream_unequal_rates():
+    import numpy as np
+
+    start = UTCDateTime("2020-01-01T00:00:00")
+    wave = np.sin(np.arange(10800) * 0.02)
+    z = Trace(data=wave[::2].copy())
+    z.stats.channel = "BHZ"
+    z.stats.starttime = start
+    z.stats.delta = 0.05
+    n = Trace(data=wave.copy())
+    n.stats.channel = "BHN"
+    n.stats.starttime = start
+    n.stats.delta = 0.025
+    e = Trace(data=wave.copy())
+    e.stats.channel = "BHE"
+    e.stats.starttime = start
+    e.stats.delta = 0.025
+    for tr in (z, n, e):
+        tr.stats.sac = AttribDict()
+        tr.stats.sac.t0 = 120.0
+        tr.stats.sac.gcarc = 60.0
+        tr.stats.sac.baz = 90.0
+        tr.stats.sac.user0 = 0.06 * 6371.0
+        tr.stats.sac.cmpaz = 0.0 if tr.stats.channel.endswith("N") else 90.0
+    gather, rejected = pp.gather_from_stream(
+        Stream([z, n, e]), before_p=120.0, after_p=150.0, include_noise=10.0,
+        nsewin=60.0, timedur=150.0, dist_range=(30.0, 90.0), snr_range=(0.0, 1.0e9),
+    )
+    assert rejected == []
+    assert gather.dt == pytest.approx(0.025)
+    # shift_window pads the 150 s signal window (6000 samples) to 8192.
+    assert gather.nsamples == 8192
+
+
+def test_gather_from_stream_rejects_missing_gap_and_nan():
+    import numpy as np
+
+    _, streams = _demo_streams()
+    base = streams[0]
+    z, n, e = list(base)
+    cases = [
+        ([z, n], "missing component E"),
+        ([z, z.copy(), n, e], "duplicate component"),
+    ]
+    bad = z.copy()
+    data = np.array(bad.data, dtype=float)
+    data[10] = np.nan
+    bad.data = data
+    cases.append(([bad, n, e], "NaN"))
+    for traces, reason in cases:
+        gather, rejected = pp.gather_from_stream(
+            [Stream(traces)], before_p=120.0, after_p=150.0, include_noise=10.0,
+            nsewin=60.0, timedur=150.0, dist_range=(30.0, 90.0), snr_range=(0.0, 1.0e9),
+        )
+        assert gather.nevents == 0
+        assert len(rejected) == 1 and reason in rejected[0]["reason"]
+
+
+def test_gather_from_stream_rejects_out_of_range_distance():
+    _, streams = _demo_streams()
+    for tr in streams[0]:
+        tr.stats.sac.gcarc = 120.0
+    gather, rejected = pp.gather_from_stream(
+        [streams[0]], before_p=120.0, after_p=150.0, include_noise=10.0,
+        nsewin=60.0, timedur=150.0, dist_range=(30.0, 90.0), snr_range=(0.0, 1.0e9),
+    )
+    assert gather.nevents == 0
+    assert len(rejected) == 1 and "distance" in rejected[0]["reason"]
