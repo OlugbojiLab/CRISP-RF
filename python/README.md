@@ -72,8 +72,9 @@ print("Ps trough at %.2f s" % trough)
 | `examples/06_waveforms_to_receiver_function.ipynb` | raw three-component waveforms through preprocessing, binning and extended-time deconvolution |
 
 Run them from `python/examples/` after installing the package; each reads the
-cut-down gathers in `examples/data/`. Start with notebook 01, which follows one
-conversion through every step and states the equations.
+cut-down gathers in `examples/data/`. Start with notebook 00, which rebuilds the
+figures of the method paper, then notebook 01, which follows one conversion
+through every step and states the equations.
 
 ## Functions by module
 

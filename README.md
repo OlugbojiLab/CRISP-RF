@@ -12,6 +12,9 @@ students who image discontinuities under a station, a common-conversion-point
 stack or a regional array, and it is available here in Python and in the
 original MATLAB.
 
+**New here? Read the [user guide (PDF)](docs/CRISP-RF_user_guide.pdf).** It explains the
+method, works through an example, and helps you choose settings.
+
 ![Figure 4 of Olugboji et al. (2024), rebuilt by the package](docs/fig4.png)
 
 *Figure 4 of Olugboji et al. (2024), rebuilt by
@@ -79,50 +82,18 @@ the tests or your own scripts, and how to stop it.
 
 ## Which notebook do I read first?
 
-Read **01** first: it follows one synthetic conversion through every step and
-states the equations. Then pick by task.
+Start with **00**: it rebuilds the figures of the method paper and shows what
+CRISP-RF does to a gather, with and without noise. Then read **01**, which follows
+one synthetic conversion through every step and states the equations. After
+that, pick by task.
 
 | if you want to | read |
 |---|---|
-| learn the method on a synthetic with a known answer | `examples/01_synthetic_70km_thin_crust.ipynb` |
-| see the published Figures 3, 4 and S7 rebuilt | `examples/00_gji_figures_3_4.ipynb` |
-| start from raw three-component waveforms and make receiver functions | `examples/06_waveforms_to_receiver_function.ipynb` |
-| compare SRTIS with SRTFISTA on one real station, step by step | `examples/02_srtis_step_by_step_KMBL.ipynb` |
-| follow a negative arrival near 70 km at three real stations | `examples/03_shallow_real_KOM_PSA00_SRDT.ipynb` |
-
-## How it was checked, and the known limits
-
-- **Synthetics with known answers.** The short example above returns its
-  trough at 7.83 s, the exact Ps time. Notebook 01's full chain, on a 600-cell
-  curvature grid, places it at 7.70 s, 0.13 s early; its null model stays empty.
-- **MATLAB outputs.** The core Radon, mask, solver, migration and deconvolution
-  functions have stored MATLAB R2022a goldens in `python/tests/data`, and
-  `python/tests` compares the Python output with them.
-  `matlab/tests/run_tests.m` runs the same cases in MATLAB and prints the
-  maximum relative error. The tolerances are `1e-10` for the exact linear
-  operators, `1e-6` for FFT-based and iterative steps and `3e-3` for the
-  resampler.
-- **The example notebooks.** Notebooks 00-03 and 06 run from top to bottom on
-  the bundled data.
-- **The Moho time at NN.WCN.** The BSSA 2024 example gives its Ps conversion at
-  4.1 s; the package places it at 4.175 s, within 0.08 s of the published pick.
-- **The other published single-station figures were not reproduced**, because
-  their exact inputs or scripts were not available. Their saved products do not
-  carry the axes or mask settings the figures used.
-
-Known limits of this release:
-
-- The standard multitaper deconvolution (`mtc`) adds a noise amplitude to a
-  signal power, so its damping depends on the units of the data. It is kept
-  as it ran; use `mtc_damped` or `etmt_damped` for new work.
-- The extended-time method as published (`etmt`) has no noise term. The damped
-  variant `etmt_damped` is separate.
-- `forward_radon_freq` defaults to `mode="corrected"`. The old routine has an
-  indexing slip in the inverse FFT when the lower band edge is 0 Hz, so traces
-  rebuilt with it change with time into the trace. `corrected` follows
-  SeismicLab's current routine; `mode="as_run"` reproduces the old results. The Radon models themselves are not affected.
-- The mask and solver settings differ between papers. `crisprf.presets` records
-  each paper's choice with its evidence; it does not harmonise them.
+| **start here:** see what the method does, on the paper's Figures 3, 4 and S7 | [`00_gji_figures_3_4.ipynb`](python/examples/00_gji_figures_3_4.ipynb) |
+| learn the method on a synthetic with a known answer | [`01_synthetic_70km_thin_crust.ipynb`](python/examples/01_synthetic_70km_thin_crust.ipynb) |
+| start from raw three-component waveforms and make receiver functions | [`06_waveforms_to_receiver_function.ipynb`](python/examples/06_waveforms_to_receiver_function.ipynb) |
+| compare SRTIS with SRTFISTA on one real station, step by step | [`02_srtis_step_by_step_KMBL.ipynb`](python/examples/02_srtis_step_by_step_KMBL.ipynb) |
+| follow a negative arrival near 70 km at three real stations | [`03_shallow_real_KOM_PSA00_SRDT.ipynb`](python/examples/03_shallow_real_KOM_PSA00_SRDT.ipynb) |
 
 ## Papers that use CRISP-RF
 
@@ -197,3 +168,18 @@ doi:10.5281/zenodo.10452228. For the Python package itself, see
 `python/` is MIT (`python/LICENSE`). The lab-written code in `matlab/` is
 GPL-3.0-or-later (`matlab/LICENSE`); the third-party files there keep their own
 licences (`matlab/LICENSES.md`).
+
+### How it was checked, and the known limits
+
+- <sub>**Synthetics with known answers.** The short example above returns its trough at 7.83 s, the exact Ps time. Notebook 01's full chain, on a 600-cell curvature grid, places it at 7.70 s, 0.13 s early; its null model stays empty.</sub>
+- <sub>**MATLAB outputs.** The core Radon, mask, solver, migration and deconvolution functions have stored MATLAB R2022a goldens in `python/tests/data`, and `python/tests` compares the Python output with them. `matlab/tests/run_tests.m` runs the same cases in MATLAB and prints the maximum relative error. The tolerances are `1e-10` for the exact linear operators, `1e-6` for FFT-based and iterative steps and `3e-3` for the resampler.</sub>
+- <sub>**The example notebooks.** Notebooks 00-03 and 06 run from top to bottom on the bundled data.</sub>
+- <sub>**The Moho time at NN.WCN.** The BSSA 2024 example gives its Ps conversion at 4.1 s; the package places it at 4.175 s, within 0.08 s of the published pick.</sub>
+- <sub>**The other published single-station figures were not reproduced**, because their exact inputs or scripts were not available. Their saved products do not carry the axes or mask settings the figures used.</sub>
+
+<sub>Known limits of this release:</sub>
+
+- <sub>The standard multitaper deconvolution (`mtc`) adds a noise amplitude to a signal power, so its damping depends on the units of the data. It is kept as it ran; use `mtc_damped` or `etmt_damped` for new work.</sub>
+- <sub>The extended-time method as published (`etmt`) has no noise term. The damped variant `etmt_damped` is separate.</sub>
+- <sub>`forward_radon_freq` defaults to `mode="corrected"`. The old routine has an indexing slip in the inverse FFT when the lower band edge is 0 Hz, so traces rebuilt with it change with time into the trace. `corrected` follows SeismicLab's current routine; `mode="as_run"` reproduces the old results. The Radon models themselves are not affected.</sub>
+- <sub>The mask and solver settings differ between papers. `crisprf.presets` records each paper's choice with its evidence; it does not harmonise them.</sub>
