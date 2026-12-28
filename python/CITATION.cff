@@ -44,3 +44,63 @@ preferred-citation:
   end: 763
   year: 2024
   doi: "10.1093/gji/ggad447"
+references:
+  - type: article
+    title: "Crustal Imaging with Noisy Teleseismic Receiver Functions Using Sparse Radon Transforms"
+    authors:
+      - family-names: Zhang
+        given-names: Ziqi
+      - family-names: Olugboji
+        given-names: Tolulope
+    journal: "Bulletin of the Seismological Society of America"
+    year: 2024
+    doi: "10.1785/0120230254"
+  - type: article
+    title: "A Taxonomy of Upper-Mantle Stratification in the US"
+    authors:
+      - family-names: Carr
+        given-names: Steve
+      - family-names: Olugboji
+        given-names: Tolulope
+    journal: "Journal of Geophysical Research: Solid Earth"
+    year: 2024
+    doi: "10.1029/2024JB028781"
+  - type: article
+    title: "The Origins of Africa's Upper Mantle Discontinuities"
+    authors:
+      - family-names: Legre
+        given-names: Jean-Joel
+      - family-names: Olugboji
+        given-names: Tolulope
+    journal: "Geochemistry, Geophysics, Geosystems"
+    year: 2025
+    doi: "10.1029/2025GC012315"
+  - type: article
+    title: "High-resolution mapping of North America suggests numerous low-velocity zones above and below the mantle transition zone"
+    authors:
+      - family-names: Carr
+        given-names: Steve
+      - family-names: Olugboji
+        given-names: Tolulope
+      - family-names: Park
+        given-names: Jeffrey
+      - family-names: Karato
+        given-names: Shun-ichiro
+    journal: "Tectonophysics"
+    year: 2025
+    doi: "10.1016/j.tecto.2025.230775"
+  - type: article
+    title: "The Mosaic Architecture of Continental Lithosphere"
+    authors:
+      - family-names: Olugboji
+        given-names: Tolulope
+      - family-names: Legre
+        given-names: Jean-Joel
+      - family-names: Carr
+        given-names: Steve
+      - family-names: Sudholz
+        given-names: Zachary
+    journal: "Nature Communications"
+    year: 2026
+    status: submitted
+    notes: "In review"

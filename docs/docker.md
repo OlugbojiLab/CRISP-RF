@@ -26,8 +26,9 @@ Run this from the top of the repository, the folder that contains the
 docker build -t crisprf-v01 .
 ```
 
-The build takes several minutes the first time. It works on amd64 and arm64
-(Apple silicon, arm64 Linux) and downloads the dependencies pinned in
+The build takes several minutes the first time. It has been tested on
+Intel and AMD computers (amd64). On Apple silicon and arm64 Linux it compiles
+ObsPy, so it takes longer. It downloads the dependencies pinned in
 `constraints.txt`. Nothing is pushed to a registry.
 
 To check what is inside:

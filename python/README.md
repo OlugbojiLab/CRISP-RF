@@ -6,8 +6,14 @@ multiples and noise with a sparse parabolic Radon transform, then keeps the
 moveout band of a direct conversion with a diagonal mask and rebuilds the
 receiver functions from the surviving model (Olugboji et al., 2024). The
 masked, rebuilt gather is what the method stacks and interprets. This package
-is the Python port of the lab's validated MATLAB reference, and every core
-function is tested against outputs of that reference.
+is the Python port of the lab's validated MATLAB reference, and the core
+functions are tested against outputs of that reference.
+
+The package also covers the steps on either side of the Radon filter:
+multitaper deconvolution (`crisprf.decon`), waveform preprocessing and
+rotation (`crisprf.preprocess`), FDSN download (`crisprf.fetch`) and distance
+bins (`crisprf.bins`). A new analysis can therefore start from raw
+three-component waveforms and end at a filtered receiver-function stack.
 
 ## Install
 
@@ -22,6 +28,14 @@ python -m pip install "./python[examples]"
 `[examples]` adds matplotlib and Jupyter for the notebooks. From inside
 `python/`, an editable install with the test tools is
 `python -m pip install -e ".[dev]"`.
+
+Optional extras:
+
+- `[fetch]` adds ObsPy for the FDSN client in `crisprf.fetch`.
+- `[io]` adds h5py, needed for MATLAB v7.3 `.mat` files.
+- `[plot]` adds matplotlib for `crisprf.plot`.
+
+The test suite runs with `[test]`, which includes h5py.
 
 ## A 15-line example
 
@@ -51,17 +65,24 @@ print("Ps trough at %.2f s" % trough)
 
 | notebook | what it shows |
 |---|---|
+| `examples/00_gji_figures_3_4.ipynb` | rebuilds the published Figures 3, 4 and S7 from the paper's model and noise model |
 | `examples/01_synthetic_70km_thin_crust.ipynb` | a 70-km conversion and a null model through the whole chain, with the penalty scan |
 | `examples/02_srtis_step_by_step_KMBL.ipynb` | one real station, SRTIS iteration by iteration against SRTFISTA, mask and migrated stack |
 | `examples/03_shallow_real_KOM_PSA00_SRDT.ipynb` | three stations with a negative arrival near 70 km, each with its own time axis |
+| `examples/06_waveforms_to_receiver_function.ipynb` | raw three-component waveforms through preprocessing, binning and extended-time deconvolution |
 
 Run them from `python/examples/` after installing the package; each reads the
-cut-down gathers in `examples/data/`.
+cut-down gathers in `examples/data/`. Start with notebook 01, which follows one
+conversion through every step and states the equations.
 
 ## Functions by module
 
 | module | contents | MATLAB reference |
 |---|---|---|
+| `crisprf.decon` | `deconvolve`, `DeconResult`, `slepian_tapers`, `cosine_lowpass`, `stack_overlapping_bins`; methods `mtc`, `mtc_kmbl`, `etmt`, `etmt_damped`, `mtc_damped` and the single-event cores | `MTCRF`, `MTCRF_se`, `MTCRF_ET`, `MTCRF_ET_se`, the damped copies, `costaper`, `stackwithovlpRFs` |
+| `crisprf.preprocess` | `Gather`, `detrend_traces`, `resample`, `highpass`, `snr`, `shift_window`, `rotate_zne_to_zrt`, `rotate_psv`, `rotate_lqt`, `select`, `read_allcomp`, `write_allcomp` | `sac2matv3`, `dataresample`, `shftwndo`, `rotateWaveforms`, `psvrotate`, `lqtrotate` |
+| `crisprf.fetch` | `open_client`, `fetch_station`, `fetch_events`, `event_arrival`, `select_arrival`, `fetch_waveforms`, `fetch_waveforms_bulk` | `getEqData`, `matchEvents`, `fetchSingleStaData` (ObsPy replaces `irisFetch`) |
+| `crisprf.bins` | `BinTable`, `distance_edges`, `bin_counts`, `slowness_at_edges`, `make_bins` | the bin section of `MTCRF_ET.m` |
 | `crisprf.mask` | `kdiag_mask`, one diagonal-band mask with a band parameter | `KdiagMask`, `KdiagMask2` |
 | `crisprf.radon` | `parabolic_kernel`, `forward`, `adjoint`, `normal`, `least_squares`, `forward_radon_freq` | `radon3d_forward`, `radon3d_pinv`, `forward_radon_freq_umd` |
 | `crisprf.sparse` | `srtis`, `srtis_trace`, `fista` (SRTFISTA), `fista_trace`, `shrink_tdsrt`, `shrink_tdsrt_mask`, `lambda_scan` | `sparse_inverse_radon_data`, `sparse_inverse_radon_fista`, `lambdaScan` |
@@ -116,16 +137,35 @@ Trough times in the two modes, from the notebooks:
 | AU.PSA00 | 7.10 s | 7.33 s |
 | TM.SRDT | 7.33 s | 7.38 s |
 
-## What v0.1 does not do yet
+## Deconvolution methods
 
-- **Deconvolution.** There is no `crisprf.decon`; receiver functions must be
-  made before they enter this package.
-- **Download.** No FDSN client and no waveform fetching; every example starts
-  from a stored gather.
-- **Preprocessing.** No rotation to radial and transverse, no tapering or
-  filtering drivers; the inputs are expected to be ready to bin.
-- **Binning.** No distance-bin stacking; the examples read gathers that are
-  already binned.
+`deconvolve` takes one method per call and returns the stacked receiver
+functions, their time axis and the per-bin records. The methods are the ones
+that made published or as-run products, each with its own test:
+
+| method | what it is |
+|---|---|
+| `mtc` | standard moving-window multitaper correlation, `P = 2.5`, `K = 2` |
+| `mtc_kmbl` | the `MTCRF` copy with `P = 4`, `K = 3` used for the KMBL example |
+| `etmt` | extended-time multitaper correlation, overlapping taper windows |
+| `etmt_damped` | `etmt` with the noise power added to the denominator |
+| `mtc_damped` | standard method with the damping of the lab's original C++ code |
+
+The single-event cores (`mtc_se`, `mtc_se_damped`, `etmt_se`,
+`etmt_se_damped`) return the complex frequency-domain receiver functions
+before stacking and the cosine taper. See the module docstring for the known
+faults reproduced as run, in particular that `mtc` adds a noise amplitude to a
+signal power and therefore depends on the units of the data.
+
+## What is not included
+
+- The package is not on PyPI; install it from a checkout.
+- A Docker image is built from the `Dockerfile` at the top of the repository; it
+  is not published to a registry. See `docs/docker.md`.
+- The published single-station examples need station data that is not bundled.
+  The notebooks use cut-down gathers that keep the same processing chain.
+- `crisprf.presets` records each paper's mask, solver and deconvolution choice
+  with its evidence. It does not harmonise them.
 
 ## Citation
 
@@ -135,6 +175,12 @@ See `CITATION.cff`. The method paper is:
 > detection of upper mantle discontinuities with radon-transformed receiver
 > functions (CRISP-RF). *Geophysical Journal International* 236(2), 748–763.
 > doi:10.1093/gji/ggad447
+
+Five more papers use CRISP-RF: BSSA 2024 (doi:10.1785/0120230254), JGR Solid
+Earth 2024 (doi:10.1029/2024JB028781), G-Cubed 2025 (doi:10.1029/2025GC012315),
+Tectonophysics 2025 (doi:10.1016/j.tecto.2025.230775), and *The Mosaic
+Architecture of Continental Lithosphere* (in review at Nature Communications,
+2026). The README at the top of the repository gives the full references.
 
 ## Licence
 

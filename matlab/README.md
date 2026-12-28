@@ -16,9 +16,29 @@ call. Tested with MATLAB R2022a (9.12.0.1927505) on macOS.
 |---|---|
 | `functions/` | lab-written functions: preprocessing, deconvolution, masks, SRTIS/SRTFISTA solvers, migration, plotting helpers, and the `crisprf_*` replacements for the CREWES routines |
 | `workflow/` | the a0 → a1 → b1 → b2 → b3 station workflow and its wrapper |
-| `figures/` | figure drivers from the papers |
+| `figures/` | figure scripts from the papers |
 | `third_party/<source>/` | third-party files, unchanged, with a `NOTE.md` giving the licence; see `LICENSES.md` |
 | `tests/` | `run_tests.m`, `dependency_check.m`, and the stored goldens in `tests/data/` |
+
+## Python counterparts
+
+The Python package ports this tree module by module. The table names the
+MATLAB source of each Python module, so a reader can compare the two.
+
+| MATLAB | Python module |
+|---|---|
+| `functions/MTCRF*.m`, `costaper.m`, `stackwithovlpRFs.m` | `crisprf.decon` |
+| `functions/sac2matv3.m`, `dataresample.m`, `shftwndo.m`, `rotateWaveforms.m`, `psvrotate.m`, `lqtrotate.m` | `crisprf.preprocess` |
+| `functions/getEqData.m`, `matchEvents.m`, `fetchSingleStaData.m` (Java `irisFetch`) | `crisprf.fetch` (ObsPy replaces `irisFetch`) |
+| the bin section of `MTCRF_ET.m` | `crisprf.bins` |
+| `functions/KdiagMask.m`, `KdiagMask2.m` | `crisprf.mask` |
+| `functions/sparse_inverse_radon_*.m`, `srtis*.m`, `fistaTrace.m` | `crisprf.sparse` |
+| `functions/migrateAndStackRF.m`, `pws_stack.m`, `migPWS.m` | `crisprf.migrate` |
+
+Two example notebooks are new in the Python package: notebook 00 rebuilds the
+published Figures 3, 4 and S7 from `figures/Fig3_RadonForward.m` and the
+paper's parameters, and notebook 06 runs raw waveforms through preprocessing,
+bins and extended-time deconvolution.
 
 ## Requirements
 

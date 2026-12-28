@@ -8,3 +8,5 @@ build/
 dist/
 .venv/
 venv/
+# Notebook figures written next to the notebooks
+examples/out/

@@ -11,9 +11,20 @@ MATLAB reference of the sparse Radon workflow for Ps receiver functions.
 
 ### Added
 
+- `crisprf.decon`: multitaper Ps deconvolution with the named methods `mtc`,
+  `mtc_kmbl`, `etmt`, `etmt_damped`, `mtc_damped`, the single-event cores, the
+  Slepian tapers, the cosine low-pass and the overlapping-bin stack.
+- `crisprf.preprocess`: `Gather`, detrend, resample, high-pass, SNR, window
+  shift, ZNE to ZRT rotation, P-SV and LQT rotation, trace selection and the
+  `_allComp` reader and writer.
+- `crisprf.fetch`: an ObsPy FDSN client for events, stations and
+  three-component waveforms, with the event and arrival selection of the
+  reference workflow.
+- `crisprf.bins`: distance edges, slowness at the edges, event counts and the
+  `BinTable` used by the deconvolution.
 - `crisprf.mask`: the diagonal curvature mask (`kdiag_mask`), with the GJI
-  band (`-50, +50`) as default and the Mosaic as-run band (`-10, +300`) through
-  `crisprf.presets`.
+  band (`-50, +50`) as default and the Mosaic as-run band
+  (`-10, +300`) through `crisprf.presets`.
 - `crisprf.radon`: the parabolic Radon operators `forward`, `adjoint`,
   `normal`, `least_squares` and the time-domain forward `forward_radon_freq`,
   plus the row-addressable `parabolic_kernel`.
@@ -27,8 +38,10 @@ MATLAB reference of the sparse Radon workflow for Ps receiver functions.
   (ObsPy TauP), `rayp_to_epi_dist` and `depth_conversion`.
 - `crisprf.plot`: `wiggle_plot`, `radon_image` and `stack_panel`.
 - `crisprf.presets`: per-paper parameter records with their evidence.
-- Three example notebooks: the 70-km synthetic, AU.KMBL step by step, and
-  three stations with a negative arrival near 70 km.
+- Five example notebooks: the rebuilt GJI Figures 3, 4 and S7; the 70-km
+  synthetic; AU.KMBL step by step; three stations with a negative arrival near
+  70 km; and raw waveforms through to a receiver function.
+- The `fetch` extra installs ObsPy for `crisprf.fetch`.
 - Tests against MATLAB R2022a goldens in `tests/data`, one file per core
   function.
 
@@ -46,5 +59,6 @@ MATLAB reference of the sparse Radon workflow for Ps receiver functions.
 
 ### Not yet included
 
-- Deconvolution (`crisprf.decon`), waveform download, preprocessing drivers
-  and binning. See "What v0.1 does not do yet" in `README.md`.
+- A PyPI release and a published container image.
+- The full station data behind the published single-station examples; the
+  notebooks use cut-down gathers that keep the same processing chain.
