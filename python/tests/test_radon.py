@@ -2,7 +2,8 @@
 
 Tolerances come from ``golden_manifest.csv``: the linear operators are checked
 at ``rtol=1e-10`` (FFT ordering only), the damped least-squares inverse at
-``rtol=1e-8`` (SVD differences), and the time-domain forward at ``rtol=1e-10``.
+``rtol=1e-8`` (SVD differences), the time-domain forward at ``rtol=1e-10``, and
+the corrected forward against SeismicLab's routine at ``rtol=1e-12``.
 """
 
 import numpy as np
@@ -124,13 +125,75 @@ def test_forward_radon_freq_corrected_has_no_extra_row():
     assert relmax(as_run, g["d"]) < 1e-10
 
 
-def test_forward_radon_freq_high_band_is_mode_independent():
+def test_forward_radon_freq_above_zero_band_differs_only_by_padding():
+    """Above 0 Hz the slip is absent; the modes still differ by the padding.
+
+    The two paddings put the lower band edge on different frequencies
+    (0.94 Hz against 0.98 Hz at flow=1, dt=0.025), which moves the stored
+    traces by 13% of the peak. The test records that bound; it does not
+    claim the modes agree.
+    """
     g = load("synth70_forward_radon_freq_umd.mat")
     args = (g["m"], float(g["dt"].item()), g["p"].ravel(), g["q"].ravel(),
             int(g["N"].ravel()[0]), 1.0, 10.0)
-    assert np.allclose(
-        forward_radon_freq(*args, mode="as_run"),
-        forward_radon_freq(*args, mode="corrected"),
+    as_run = forward_radon_freq(*args, mode="as_run")
+    corrected = forward_radon_freq(*args, mode="corrected")
+    assert not np.allclose(as_run, corrected)
+    assert relmax(as_run, corrected) < 0.2
+
+
+def test_forward_radon_freq_corrected_matches_seismiclab_70km():
+    g = load("seismiclab_forward_70km.mat")
+    d = forward_radon_freq(
+        g["m"], float(g["dt"].item()), g["p"].ravel(), g["q"].ravel(),
+        int(g["N"].ravel()[0]), float(g["flow"].ravel()[0]),
+        float(g["fhigh"].ravel()[0]), mode="corrected",
+    )
+    assert relmax(d, g["d_std"]) < 1e-12
+
+
+def test_forward_radon_freq_corrected_matches_seismiclab_order1():
+    g = load("seismiclab_forward_70km.mat")
+    d = forward_radon_freq(
+        g["m"], float(g["dt"].item()), g["p"].ravel(), g["q"].ravel(),
+        int(g["N_order1"].ravel()[0]), float(g["flow_order1"].ravel()[0]),
+        float(g["fhigh"].ravel()[0]), mode="corrected",
+    )
+    assert relmax(d, g["d_std_order1"]) < 1e-12
+
+
+def test_forward_radon_freq_corrected_matches_seismiclab_flow_above_zero():
+    g = load("seismiclab_forward_70km.mat")
+    d = forward_radon_freq(
+        g["m"], float(g["dt"].item()), g["p"].ravel(), g["q"].ravel(),
+        int(g["N_flow1"].ravel()[0]), float(g["flow_flow1"].ravel()[0]),
+        float(g["fhigh"].ravel()[0]), mode="corrected",
+    )
+    assert relmax(d, g["d_std_flow1"]) < 1e-12
+
+
+def test_forward_radon_freq_corrected_matches_seismiclab_odd_nt():
+    g = load("seismiclab_forward_oddnt.mat")
+    d = forward_radon_freq(
+        g["m"], float(g["dt"].item()), g["p"].ravel(), g["q"].ravel(),
+        int(g["N"].ravel()[0]), float(g["flow"].ravel()[0]),
+        float(g["fhigh"].ravel()[0]), mode="corrected",
+    )
+    assert d.shape == g["d_std"].shape
+    assert relmax(d, g["d_std"]) < 1e-12
+
+
+def test_corrected_rebuild_fits_a_solved_model_at_least_as_well():
+    g = load("synth70_sparse_inverse_radon_fista_lam08.mat")
+    d = g["d"]
+    args = (g["m"], float(g["dt"].item()), g["rayP"].ravel(), g["q"].ravel(),
+            2, float(g["flow"].ravel()[0]), float(g["fhigh"].ravel()[0]))
+
+    def residual(a):
+        return np.linalg.norm(a - d) / np.linalg.norm(d)
+
+    assert residual(forward_radon_freq(*args, mode="corrected")) <= residual(
+        forward_radon_freq(*args, mode="as_run")
     )
 
 

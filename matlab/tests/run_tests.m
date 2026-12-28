@@ -74,13 +74,30 @@ d_corr  = forward_radon_freq(args{:}, 'corrected');
 check('forward_radon_freq as_run vs golden', relmax(d_asrun, g.d), 1e-10);
 check('forward_radon_freq_umd (third party) vs golden', relmax(forward_radon_freq_umd(args{:}), g.d), 1e-10);
 rel = relmax(d_corr, g.d);
-fprintf('  INFO corrected vs as_run golden: %.3e (the array-growth fault; not a failure)\n', rel);
+fprintf('  INFO corrected vs as_run golden: %.3e (the indexing slip; not a failure)\n', rel);
 if rel < 1e-6
     fail('forward_radon_freq corrected is identical to as_run; the mode switch does nothing');
 end
 d_hi_asrun = forward_radon_freq(g.m, g.dt, g.p, g.q, g.N, 1.0, g.fhigh, 'as_run');
 d_hi_corr  = forward_radon_freq(g.m, g.dt, g.p, g.q, g.N, 1.0, g.fhigh, 'corrected');
-check('forward_radon_freq modes agree for flow>0', relmax(d_hi_asrun, d_hi_corr), 1e-14);
+% Above 0 Hz the slip is absent, so as_run equals the third-party routine
+% exactly. corrected still differs: the two paddings put the lower band edge
+% on different frequencies (0.94 against 0.98 Hz at flow = 1).
+check('as_run equals forward_radon_freq_umd for flow>0', ...
+      relmax(d_hi_asrun, forward_radon_freq_umd(g.m, g.dt, g.p, g.q, g.N, 1.0, g.fhigh)), 1e-12);
+fprintf('  INFO corrected vs as_run for flow>0: %.3e (padding, not the slip)\n', relmax(d_hi_corr, d_hi_asrun));
+
+% corrected against the SeismicLab standard (goldens from its own run)
+s = load(fullfile(data, 'seismiclab_forward_70km.mat'));
+d_s = forward_radon_freq(s.m, s.dt, s.p, s.q, s.N, s.flow, s.fhigh, 'corrected');
+check('corrected vs SeismicLab 70-km', relmax(d_s, s.d_std), 1e-12);
+d_s1 = forward_radon_freq(s.m, s.dt, s.p, s.q, s.N_order1, s.flow_order1, s.fhigh, 'corrected');
+check('corrected vs SeismicLab order 1', relmax(d_s1, s.d_std_order1), 1e-12);
+d_s2 = forward_radon_freq(s.m, s.dt, s.p, s.q, s.N_flow1, s.flow_flow1, s.fhigh, 'corrected');
+check('corrected vs SeismicLab flow>0', relmax(d_s2, s.d_std_flow1), 1e-12);
+s = load(fullfile(data, 'seismiclab_forward_oddnt.mat'));
+d_s3 = forward_radon_freq(s.m, s.dt, s.p, s.q, s.N, s.flow, s.fhigh, 'corrected');
+check('corrected vs SeismicLab odd nt', relmax(d_s3, s.d_std), 1e-12);
 
 % ------------------------------------------------ 4. Radon operator helpers
 g = load(fullfile(data, 'radon3d_forward.mat'));

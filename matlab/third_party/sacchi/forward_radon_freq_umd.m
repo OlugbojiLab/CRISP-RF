@@ -1,3 +1,11 @@
+% NOTE ADDED 2026-12-27 (not part of the original file; no code below changed)
+%  This routine has an indexing slip in the inverse FFT when flow = 0: the
+%  mirror of the zero-frequency row is written one row past the padded length,
+%  so the inverse FFT runs on L+1 points and the effect on the rebuilt traces
+%  grows with time into the trace. It is kept unchanged because it reproduces
+%  the published figures. For new work use functions/forward_radon_freq.m,
+%  whose default mode 'corrected' follows SeismicLab's current
+%  forward_radon_freq.m and whose 'as_run' mode reproduces this file.
 function [d]=forward_radon_freq_umd(m,dt,p,q,N,flow,fhigh);
 %FORWARD_RADON_FREQ: Forward linear and parabolic Radon transform.
 %                    Freq. domain algorithm

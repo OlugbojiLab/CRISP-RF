@@ -52,7 +52,15 @@ _ASRUN_VS = (2.85, 3.53, 3.71, 3.93, 4.52)
 
 
 def _nfft_for(nt: int) -> int:
-    """Padded length ``2 * 2**ceil(log2(nt))`` used by every solver."""
+    """Padded length ``2 * 2**ceil(log2(nt))`` used by every solver.
+
+    The solvers keep this padding, which their goldens and the iterative
+    updates depend on: it sets the frequency grid on which the model is
+    solved. The corrected forward pads to ``4 * 2**ceil(log2(nt))`` instead,
+    to match SeismicLab's ``forward_radon_freq``; the two lengths only set how
+    finely the same band is sampled, so a model solved here is rebuilt by
+    :func:`~crisprf.radon.forward_radon_freq` on its own grid.
+    """
     return 2 * 2 ** int(np.ceil(np.log2(max(nt, 2))))
 
 
@@ -531,14 +539,16 @@ def lambda_scan(
     order: int = 2,
     flow: float = 0.0,
     fhigh: float = 10.0,
+    mode: str = "corrected",
 ) -> LambdaScanResult:
-    """As-run lambda scan: mask, rebuild, stack and pick a trough.
+    """Lambda scan: mask, rebuild, stack and pick a trough.
 
     For every model the as-run mask (``KdiagMask2``, target 4, fixed global
     reference model, ``q - 10 .. q + 300``, negative amplitudes, ``tau`` 6-35 s)
-    is applied, the receiver functions are rebuilt with the ``as_run`` forward
-    operator, and the mean stack is normalised by its maximum absolute value.
-    The trough nearest ``t_pub`` within ``win`` is returned, together with
+    is applied, the receiver functions are rebuilt with
+    :func:`~crisprf.radon.forward_radon_freq`, and the mean stack is normalised
+    by its maximum absolute value. The trough nearest ``t_pub`` within ``win``
+    is returned, together with
     whether it is the dominant negative arrival.
 
     Parameters
@@ -560,6 +570,9 @@ def lambda_scan(
         columns.
     lambdas : array_like, optional
         Lambda value per model, stored in the result.
+    mode : {"corrected", "as_run"}, optional
+        Forward used to rebuild the traces. ``"as_run"`` reproduces the MATLAB
+        ``lambdaScan``.
     """
     models = [np.asarray(m, dtype=float) for m in models]
     if not models:
@@ -595,7 +608,7 @@ def lambda_scan(
             band=band, time_range=time_range, amplitude=amplitude,
         )
         d = forward_radon_freq(
-            (m.T * Kmask).T, dt, rayP, qs, order, flow, fhigh, mode="as_run"
+            (m.T * Kmask).T, dt, rayP, qs, order, flow, fhigh, mode=mode
         )
         s = d.mean(axis=1)
         peak = np.max(np.abs(s))

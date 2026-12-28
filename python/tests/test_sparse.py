@@ -157,6 +157,7 @@ def test_lambda_scan_golden():
         [model], float(g["dt"].item()), g["rayP"].ravel(), 6.025,
         float(g["tPub"].ravel()[0]), float(g["win"].ravel()[0]),
         qs=g["qs"].ravel(), lambdas=[float(g["results"][0, 0].item())],
+        mode="as_run",
     )
     assert relmax(out.stack[0], S["stack"].ravel()) < 1e-8
     assert abs(out.a[0] / float(S["a"].ravel()[0]) - 1.0) < 1e-8

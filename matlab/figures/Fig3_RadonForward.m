@@ -37,6 +37,12 @@ localBaseDir = getenv('CRISPRF_BASE');
 if isempty(localBaseDir)
     localBaseDir = [matlabRoot filesep];
 end
+%% forward Radon mode
+% 'corrected' (default) follows SeismicLab's current forward_radon_freq;
+% 'as_run' reproduces the published figure, which was made with the older
+% forward_radon_freq_umd (an indexing slip in the inverse FFT at flow = 0).
+mode = 'corrected';
+
 %% define radon synthesis panel
 clc; clf; 
 
@@ -106,7 +112,7 @@ end
 mm = max(abs(Min), [], 'all'); Min = Min ./ mm;
 %%
 N=2;
-[tx] = forward_radon_freq_umd(Min',dt,rayP,qs,N,fmin,fmax);
+[tx] = forward_radon_freq(Min',dt,rayP,qs,N,fmin,fmax,mode);
 tx = tx';
 [dx, dy] = size(tx); 
 
@@ -116,7 +122,7 @@ qcut = qs<0;
 Min_filt = Min;
 Min_filt(qcut,:)=0;
 
-[tx_filt] = forward_radon_freq_umd(Min_filt',dt,rayP,qs,N,fmin,fmax);
+[tx_filt] = forward_radon_freq(Min_filt',dt,rayP,qs,N,fmin,fmax,mode);
 
 %%
 hh = figure(1);

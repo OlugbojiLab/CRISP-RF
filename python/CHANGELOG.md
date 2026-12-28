@@ -34,9 +34,13 @@ MATLAB reference of the sparse Radon workflow for Ps receiver functions.
 
 ### Notes
 
-- `forward_radon_freq` defaults to `mode="corrected"`. The `"as_run"` mode
-  reproduces the published MATLAB results made with a lower band edge of 0 Hz,
-  including the extra spectrum row that MATLAB writes at DC.
+- `forward_radon_freq` defaults to `mode="corrected"`, which follows
+  SeismicLab's current `forward_radon_freq` (M.D. Sacchi, MIT): padding to
+  `4 * 2**ceil(log2(nt))` and a separate mirror loop, so no row is written past
+  the padded length. The `"as_run"` mode keeps the older padding and an
+  indexing slip in the inverse FFT of the original MATLAB routine and
+  reproduces published results made with a lower band edge of 0 Hz.
+- `lambda_scan` takes the same `mode` argument, with the same default.
 - The version is read from `src/crisprf/_version.py`; `pyproject.toml` and
   `crisprf.__version__` both take it from there.
 

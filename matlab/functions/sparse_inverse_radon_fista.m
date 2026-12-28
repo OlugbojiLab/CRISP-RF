@@ -27,6 +27,12 @@ N = 2; % always use parabolic
 [nt,np] = size(d);
 nq = max(size(q));
 
+% The solvers keep this padding (2*2^nextpow2(nt)) because their goldens and
+% the iterative updates depend on it: it sets the frequency grid on which the
+% model is solved. forward_radon_freq pads to 4*2^nextpow2(nt) in its default
+% 'corrected' mode, to match SeismicLab's forward_radon_freq; the padding only
+% sets how finely the same band is sampled, so a model solved here is rebuilt
+% by forward_radon_freq on its own grid.
 nfft = 2*(2^nextpow2(nt));
 
 % initialize model matrices in frequncy domain

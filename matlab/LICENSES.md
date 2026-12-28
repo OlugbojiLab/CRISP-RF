@@ -32,6 +32,17 @@ CREWES header forbids redistribution and translation. The replacements match
 the reference output to machine precision, except the resampler, which is a
 general interpolator and differs by about 0.26 % (see `tests/run_tests.m`).
 
+## Used to make goldens, not shipped
+
+SeismicLab's current `forward_radon_freq.m` (M.D. Sacchi, SAIG; its header says
+"SeismicLab is licensed under the MIT License") is the standard the default
+`'corrected'` mode of `functions/forward_radon_freq.m` follows. The file is not
+shipped: the upstream repository (msacchi/SeismicLab, checked 2026-12-27) has
+no licence file, so the header statement is the only licence text available.
+Its output on stored inputs is kept as `tests/data/seismiclab_forward_70km.mat`
+and `tests/data/seismiclab_forward_oddnt.mat`, and both the MATLAB and the
+Python tests compare against those goldens.
+
 ## Lab files that link GPL code
 
 The lab-written code is GPL-3.0-or-later (`LICENSE`). These lab files call one

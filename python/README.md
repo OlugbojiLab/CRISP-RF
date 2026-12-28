@@ -74,18 +74,37 @@ cut-down gathers in `examples/data/`.
 ## The two forward modes
 
 `forward_radon_freq` rebuilds receiver functions from a Radon model, and it
-defaults to `mode="corrected"`. That is the band-limited forward of the paper:
-the model is padded to `L = 2 * 2**ceil(log2(nt))`, the Hermitian spectrum is
-filled inside the band, and the inverse FFT runs on `L` points.
+defaults to `mode="corrected"`. That mode follows SeismicLab's current
+`forward_radon_freq` (M.D. Sacchi, MIT licence): the model is padded to
+`nfft = 4 * 2**ceil(log2(nt))`, the positive rows are filled inside the band,
+and a separate loop mirrors rows `nfft/2+2 .. nfft` from rows `nfft/2 .. 2`, so
+no row is written past `nfft`. SeismicLab normalises its offsets by their
+maximum before squaring; this package uses ray parameters in s/km unscaled, so
+the same kernel is SeismicLab's with `q * max(abs(p))**2` as its ray-parameter
+argument.
 
-`mode="as_run"` reproduces MATLAB results made with a lower band edge of 0 Hz,
-which is the setting in the published runs we could check. At that edge the
-MATLAB routine writes the mirror of the DC row one row past the allocated
-spectrum. MATLAB grows the array without a warning, so the inverse FFT runs on
-`L + 1` points while the phases were built on `L`, and the rebuilt traces are
-slightly distorted. The Radon model itself is not affected. The difference
-reaches about 48% of the peak amplitude on one 70-km synthetic and 13% on
-AU.KMBL. Use `corrected` for new analyses and `as_run` to reproduce the papers.
+`mode="as_run"` keeps the older padding, `2 * 2**ceil(log2(nt))`, and an
+indexing slip in the inverse FFT of the original MATLAB routine,
+`forward_radon_freq_umd`, so that published results can be reproduced. When the
+lower band edge is 0 Hz, which is the setting in the published runs we could
+check, that routine writes the mirror of the zero-frequency row one row past
+the end of the spectrum. MATLAB adds the row without a warning, and the inverse
+FFT then runs on `L + 1` points instead of `L`. Above 0 Hz the slip is absent,
+so the modes then differ only by the padding: on the stored 70-km case at a
+lower band edge of 1 Hz the traces differ by 13% of the peak (the edge lands on
+0.94 Hz against 0.98 Hz), against 48% at 0 Hz.
+
+The Radon equation and the sparse Radon models are not affected. Only the
+receiver functions rebuilt from a model are. The effect grows with time into the
+trace. For a single pulse with a known arrival on a 29-s trace that starts at
+6 s, the old routine places the trough 0.025 s early at 8.55 s and 0.175 s early
+at 28.55 s, where it also loses 27% of the amplitude and adds a false lobe of
+the opposite sign (18%). The corrected mode returns the exact time and
+amplitude. On rebuilt traces the largest difference at any one sample is 47.8%
+of the peak on the stored 70-km synthetic golden
+(`tests/data/synth70_forward_radon_freq_umd.mat`) and 23% on the rebuilt
+AU.KMBL gather (SRTFISTA, penalty 0.8). Those are not errors in the picked times, which are listed
+below. Use `corrected` for new analyses and `as_run` to reproduce the papers.
 
 Trough times in the two modes, from the notebooks:
 

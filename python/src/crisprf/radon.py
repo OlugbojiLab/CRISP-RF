@@ -282,23 +282,35 @@ def forward_radon_freq(
 ):
     """Time-domain forward Radon transform used to rebuild receiver functions.
 
-    Written from GJI 2023 eqs. 5 and 6b: pad the model to
-    ``L = 2 * 2**ceil(log2(nt))``, transform, apply
+    Written from GJI 2023 eqs. 5 and 6b: transform the model, apply
     ``exp(-i omega q p**order)`` on ``flow <= f <= fhigh``, mirror the spectrum
     and inverse transform.
 
-    Two named modes reproduce the MATLAB behaviour:
+    ``"corrected"`` (the default) follows SeismicLab's current
+    ``forward_radon_freq`` (M.D. Sacchi, MIT licence): the model is padded to
+    ``nfft = 4 * 2**ceil(log2(nt))``, the positive rows are filled on the band,
+    and a separate loop mirrors rows ``nfft/2+2 .. nfft`` from rows
+    ``nfft/2 .. 2``. No row is written past ``nfft``. SeismicLab normalises its
+    offsets by their maximum before squaring; here ``p`` is a ray parameter in
+    s/km and is used unscaled, so the same kernel is obtained by passing
+    ``q * max(abs(p))**2`` as SeismicLab's ray-parameter argument.
 
-    ``"as_run"``
-        When the band starts at bin 0, the Hermitian mirror of the DC row is
-        written one row past ``L``. MATLAB grows the spectrum, so the inverse
-        FFT runs on ``L + 1`` points and the rebuilt traces are slightly
-        distorted. Use this mode to reproduce results made with the MATLAB
-        routine and a lower band edge of 0 Hz.
-    ``"corrected"``
-        The inverse FFT runs on ``L`` points and the DC mirror is dropped. This
-        is the mathematically clean band-limited forward and the default for
-        new analyses.
+    ``"as_run"`` keeps the older padding, ``2 * 2**ceil(log2(nt))``, and an
+    indexing slip in the inverse FFT of the original MATLAB routine. When the
+    band starts at 0 Hz, the mirror of the zero-frequency row is written one
+    row past the padded length and the inverse FFT runs on ``L + 1`` points.
+    The effect on the rebuilt traces grows with time into the trace. Use this
+    mode only to reproduce results made with the old routine and a lower band
+    edge of 0 Hz. Above 0 Hz the slip is absent, so the modes then differ only
+    by the padding: at ``flow=1`` on the stored 70-km case the lower band edge
+    lands on 0.94 Hz against 0.98 Hz and the traces differ by 13% of the peak.
+
+    ``fhigh`` at or above Nyquist: the band stops at the Nyquist row and that
+    row is filled, which is what SeismicLab does for an edge between Nyquist
+    and ``1/dt``. SeismicLab does not clamp the edge itself: there the row is
+    complex, so its inverse FFT returns a complex trace whose imaginary part
+    reaches 2.3e-5 of the peak on the stored 70-km case, and an edge at or
+    above ``1/dt`` indexes past the frequency array and errors.
 
     Parameters
     ----------
@@ -328,21 +340,41 @@ def forward_radon_freq(
     nt, _ = m.shape
     p = np.asarray(p, dtype=float).ravel()
     q = np.asarray(q, dtype=float).ravel()
-    length = 2 * 2 ** int(np.ceil(np.log2(max(nt, 2))))
-    M = np.fft.fft(m, n=length, axis=0)
-    k0 = max(int(np.floor(flow * length * dt)), 0)
-    k1 = length // 2 if fhigh is None else min(int(np.floor(fhigh * length * dt)), length // 2)
-    extra = 1 if (mode == "as_run" and k0 == 0) else 0
-    n = length + extra
+    if mode == "corrected":
+        nfft = 4 * 2 ** int(np.ceil(np.log2(nt)))
+    else:
+        nfft = 2 * 2 ** int(np.ceil(np.log2(max(nt, 2))))
+    M = np.fft.fft(m, n=nfft, axis=0)
+    if1 = max(int(np.floor(flow * nfft * dt)), 0) + 1
+    if fhigh is None:
+        if2 = nfft // 2 + 1
+    else:
+        if2 = min(int(np.floor(fhigh * nfft * dt)) + 1, nfft // 2 + 1)
+    D = np.zeros((nfft, p.size), dtype=complex)
+    if mode == "corrected":
+        phase = np.outer(p**order, q)
+        for k in range(if1 - 1, if2):
+            omega = 2.0 * np.pi * k / (nfft * dt)
+            D[k] = np.exp(-1j * omega * phase) @ M[k]
+        for k in range(nfft // 2 + 1, nfft):
+            D[k] = np.conj(D[nfft - k])
+        return np.fft.ifft(D, axis=0)[:nt].real
+    k0 = if1 - 1
+    k1 = if2 - 1
+    extra = 1 if k0 == 0 else 0
+    n = nfft + extra
     D = np.zeros((n, p.size), dtype=complex)
+    phase = np.outer(p**order, q)
     for k in range(k0, k1 + 1):
-        omega = 2.0 * np.pi * k / (length * dt)
-        D[k] = np.exp(-1j * omega * np.outer(p**order, q)) @ M[k]
-        mirror = length - k
+        omega = 2.0 * np.pi * k / (nfft * dt)
+        D[k] = np.exp(-1j * omega * phase) @ M[k]
+        mirror = nfft - k
         if mirror < n:
             D[mirror] = np.conj(D[k])
-    D[length // 2] = 0.0
+    D[nfft // 2] = 0.0
     return np.fft.ifft(D, axis=0)[:nt].real
 
 
 forward_radon_freq_umd = forward_radon_freq
+"""Old UMD name for :func:`forward_radon_freq`; pass ``mode="as_run"`` for the
+behaviour of the original ``forward_radon_freq_umd``."""

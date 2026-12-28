@@ -8,24 +8,45 @@ function d = forward_radon_freq(m, dt, p, q, order, flow, fhigh, mode)
 %       D(omega, p) = sum_q exp(-i*omega*q*p^order) M(omega, q)
 %
 %   applied per frequency on the band flow <= f <= fhigh, mirrored into a
-%   Hermitian spectrum and inverse transformed to the time domain. The model
-%   is zero padded to L = 2*2^ceil(log2(max(nt,2))) samples first.
+%   Hermitian spectrum and inverse transformed to the time domain.
 %
-%   d = forward_radon_freq(m, dt, p, q, order, flow, fhigh, mode) selects how
-%   the lower band edge is handled:
+%   d = forward_radon_freq(m, dt, p, q, order, flow, fhigh, mode) selects the
+%   padding and how the spectrum is filled:
 %
-%     'corrected' (default)  the inverse FFT runs on L points. This is the
-%                            mathematically clean band-limited forward.
-%     'as_run'               when flow = 0 the Hermitian mirror of the DC row
-%                            is written one row past L, so MATLAB grows the
-%                            spectrum and the inverse FFT runs on L+1 points.
-%                            The rebuilt traces are slightly distorted. Use
-%                            this mode only to reproduce results made with
-%                            the as-run routine and a lower band edge of
-%                            0 Hz. The two modes agree for flow > 0.
+%     'corrected' (default)  follows SeismicLab's current forward_radon_freq
+%                            (M.D. Sacchi, MIT licence). The model is padded to
+%                            nfft = 4*2^nextpow2(nt), the positive rows are
+%                            filled on the band, and a separate loop mirrors
+%                            rows nfft/2+2 : nfft from rows nfft/2 : 2. No row
+%                            is written past nfft. SeismicLab normalises its
+%                            offsets by their maximum before squaring; here p
+%                            is a ray parameter in s/km and is used unscaled,
+%                            so the same kernel is obtained by comparing with
+%                            q*max(abs(p))^2 in SeismicLab's p argument.
+%     'as_run'               keeps the older padding, 2*2^nextpow2(nt), and an
+%                            indexing slip in the inverse FFT of the original
+%                            routine. When flow = 0 the mirror of the
+%                            zero-frequency row is written one row past the
+%                            padded length and the inverse FFT runs on L+1
+%                            points. The effect grows with time into the
+%                            trace. Use this mode only to reproduce results
+%                            made with the old routine and a lower band edge
+%                            of 0 Hz. Above 0 Hz the slip is absent, so the
+%                            modes then differ only by the padding: at
+%                            flow = 1 on the stored 70-km case the lower band
+%                            edge lands on 0.94 Hz against 0.98 Hz and the
+%                            traces differ by 13% of the peak.
 %
-%   The as-run array growth is a known fault of the original routine and is
-%   reproduced here on purpose; it is not a property of eqs. 5 and 6b.
+%   The as-run indexing slip is reproduced here on purpose; it is not a
+%   property of eqs. 5 and 6b. On the stored 70-km synthetic it changes the
+%   rebuilt traces by up to 48% of the peak.
+%
+%   fhigh at or above Nyquist: the corrected mode stops the band at
+%   nfft/2+1 (Nyquist) and fills that row, as SeismicLab does for a band edge
+%   between Nyquist and 1/dt. SeismicLab does not clamp the upper edge: a
+%   higher edge writes rows above Nyquist that its mirror loop then
+%   overwrites, and an edge at or above 1/dt makes the spectrum grow past
+%   nfft in silence, so the inverse FFT runs on the wrong length.
 %
 %   Inputs
 %     m     - Radon model, nt x nq, time domain
@@ -59,33 +80,53 @@ if numel(q) ~= nq
     error('forward_radon_freq:shape', 'q has %d values but m has %d columns', numel(q), nq);
 end
 
-L = 2 * 2^nextpow2(max(nt, 2));
-M = fft(m, L, 1);
-
-k0 = max(floor(flow * L * dt), 0);
-if isempty(fhigh)
-    k1 = L / 2;
+if strcmp(mode, 'corrected')
+    nfft = 4 * 2^nextpow2(nt);
 else
-    k1 = min(floor(fhigh * L * dt), L / 2);
+    nfft = 2 * 2^nextpow2(max(nt, 2));
+end
+M = fft(m, nfft, 1);
+
+if1 = max(floor(flow * nfft * dt), 0) + 1;
+if isempty(fhigh)
+    if2 = nfft / 2 + 1;
+else
+    if2 = min(floor(fhigh * nfft * dt) + 1, nfft / 2 + 1);
 end
 
-extra = 0;
-if strcmp(mode, 'as_run') && k0 == 0
-    extra = 1;
-end
-n = L + extra;
-
-D = zeros(n, numel(p));
-for k = k0:k1
-    omega = 2 * pi * k / (L * dt);
-    row = exp(-1i * omega * (p .^ order) * q.') * M(k + 1, :).';
-    D(k + 1, :) = row.';
-    mirror = L - k;
-    if mirror < n
-        D(mirror + 1, :) = conj(row).';
+D = zeros(nfft, numel(p));
+if strcmp(mode, 'corrected')
+    for k = if1:if2
+        omega = 2 * pi * (k - 1) / (nfft * dt);
+        D(k, :) = (exp(-1i * omega * (p .^ order) * q.') * M(k, :).').';
     end
+    for k = nfft/2+2:nfft
+        D(k, :) = conj(D(nfft - k + 2, :));
+    end
+else
+    k0 = max(floor(flow * nfft * dt), 0);
+    if isempty(fhigh)
+        k1 = nfft / 2;
+    else
+        k1 = min(floor(fhigh * nfft * dt), nfft / 2);
+    end
+    extra = 0;
+    if k0 == 0
+        extra = 1;
+    end
+    n = nfft + extra;
+    D = zeros(n, numel(p));
+    for k = k0:k1
+        omega = 2 * pi * k / (nfft * dt);
+        row = exp(-1i * omega * (p .^ order) * q.') * M(k + 1, :).';
+        D(k + 1, :) = row.';
+        mirror = nfft - k;
+        if mirror < n
+            D(mirror + 1, :) = conj(row).';
+        end
+    end
+    D(nfft / 2 + 1, :) = 0;
 end
-D(L / 2 + 1, :) = 0;
 
 d = real(ifft(D, [], 1));
 d = d(1:nt, :);

@@ -52,7 +52,11 @@ tree adds no path outside `matlab/`.
 
 Tolerances: `1e-10` for the exact linear operators, `1e-6` for FFT-based and
 iterative steps, `1e-12` for elementwise arithmetic, and `3e-3` for the
-resampler (see below).
+resampler (see below). The default forward mode is checked against goldens
+made by SeismicLab's own `forward_radon_freq` (`tests/data/seismiclab_forward_*.mat`,
+`1e-12`). The SeismicLab file itself is not shipped: the upstream repository
+(msacchi/SeismicLab, checked 2026-12-27) has no licence file, so the MIT
+statement in its file headers is all the licence text there is.
 
 ## Running the station workflow
 
@@ -79,16 +83,25 @@ and taper they build are part of `crisprf_tshift`.
 
 ## Known faults (documented, not changed)
 
-1. **Forward Radon with a zero lower band edge.** The original
-   `forward_radon_freq_umd` (kept unchanged under `third_party/sacchi/`) writes
-   the Hermitian mirror of the DC row one row past the padded length when
-   `flow = 0`. MATLAB grows the spectrum, the inverse FFT runs on `L + 1`
-   points and the rebuilt receiver functions are distorted (max relative
-   difference 0.53 against the corrected form on the stored case). The new lab
-   function `functions/forward_radon_freq.m` takes an optional last argument
-   `mode`: `'corrected'` (default) is the clean form; `'as_run'` reproduces the
-   growth and the as-run result. Both names match the Python package. The two
-   modes agree when `flow > 0`.
+1. **An indexing slip in the inverse FFT of the forward Radon routine.** The
+   original `forward_radon_freq_umd` (kept unchanged under
+   `third_party/sacchi/`) writes the mirror of the zero-frequency row one row
+   past the padded length when `flow = 0`. MATLAB adds the row without a
+   warning and the inverse FFT runs on `L + 1` points instead of `L`. The Radon
+   models are not affected. The rebuilt receiver functions are, and the effect
+   grows with time into the trace (largest difference at any one sample 0.48 of
+   the corrected peak, 0.53 of the as-run peak, on the stored 70-km synthetic). The lab function
+   `functions/forward_radon_freq.m` takes an optional last argument `mode`:
+   `'corrected'` (default) pads to `4*2^nextpow2(nt)` and mirrors in a separate
+   loop, following SeismicLab's current `forward_radon_freq` (M.D. Sacchi, MIT
+   licence), so no row is written past the padded length; `'as_run'` keeps the
+   older padding and the slip and reproduces published results. Both names
+   match the Python package. Above `flow = 0` the slip is absent, so the modes
+   then differ only by the padding (the lower band edge lands on a slightly
+   different frequency).
+   `figures/Fig3_RadonForward.m` has one `mode` switch: the default
+   `'corrected'` gives the standard forward, `'as_run'` gives the published
+   figure.
 2. **Standard `MTCRF` damping depends on data units.** `MTCRF_se` adds `So`,
    the complex noise spectrum of the last taper (an amplitude), to `SZZ` (a
    power). Scaling all inputs by a constant therefore changes the result, and
