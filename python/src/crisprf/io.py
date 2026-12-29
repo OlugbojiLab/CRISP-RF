@@ -36,7 +36,7 @@ def save_rf(path, result: DeconResult, meta: dict | None = None) -> None:
     path : str or path-like
         Output ``.mat`` file.
     result : DeconResult
-        A driver result (``domain="time"``). A frequency-domain single-event
+        A stacked result (``domain="time"``). A frequency-domain single-event
         result has no ``bin`` and cannot be written in this layout.
     meta : dict, optional
         Scalar metadata (for example the station, method and parameters).
@@ -49,7 +49,7 @@ def save_rf(path, result: DeconResult, meta: dict | None = None) -> None:
         If ``result`` has no bin table or its arrays are not 2-D.
     """
     if result.bin is None:
-        raise ValueError("save_rf needs a driver result with a bin table")
+        raise ValueError("save_rf needs a stacked result with a bin table")
     time = np.asarray(result.time, dtype=float).reshape(1, -1)
     binvals = np.asarray(result.bin, dtype=float)
     rad = np.asarray(result.rad_rf, dtype=float)

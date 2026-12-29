@@ -44,6 +44,7 @@ __all__ = [
     "srtfista",
     "srtis",
     "srtis_trace",
+    "starting_model",
 ]
 
 _ASRUN_H = (2.8, 14.83, 13.18, 120.0, 0.0)
@@ -68,6 +69,44 @@ def _band_edges(nfft: int, dt: float, flow: float, fhigh: float) -> tuple[int, i
     ilow = max(int(np.floor(flow * dt * nfft)) + 1, 2)
     ihigh = min(int(np.floor(fhigh * dt * nfft)) + 1, nfft // 2 + 1)
     return ilow, ihigh
+
+
+def starting_model(
+    d,
+    dt: float,
+    rayP,
+    q,
+    flow: float = 0.0,
+    fhigh: float = 10.0,
+    mu: float = 50.0,
+    order: int = 2,
+) -> np.ndarray:
+    """Damped least-squares model the solvers start from, ``(nt, nq)``.
+
+    This is the same solve as the start of :func:`fista` and :func:`srtis`:
+    the same padding, frequency band and damping, so the result equals
+    ``fista_trace(...).m0``. An amplitude-sensitive mask (``amplitude``
+    ``"positive"`` or ``"negative"`` in :func:`crisprf.mask.kdiag_mask`) needs
+    this model, because the sign test is applied to the model the inversion
+    starts from, not to an array of zeros.
+    """
+    d = np.asarray(d, dtype=float)
+    nt, np_ = d.shape
+    q = np.asarray(q, dtype=float).ravel()
+    nq = q.size
+    rayP = np.asarray(rayP, dtype=float).ravel()
+    nfft = _nfft_for(nt)
+    kernel = ParabolicKernel(rayP, q, nfft, dt, order)
+    D = np.fft.fft(d, nfft, axis=0)
+    ilow, ihigh = _band_edges(nfft, dt, flow, fhigh)
+    M0 = np.zeros((nfft, nq), dtype=complex)
+    for k in range(ilow - 1, ihigh):
+        L = kernel[k]
+        x = _damped_solve(L, np.conj(D[k, :]), mu)
+        M0[k] = np.conj(x)
+        M0[nfft - k] = x
+    M0[nfft // 2] = 0.0
+    return np.fft.ifft(M0, axis=0)[:nt].real
 
 
 @dataclass(frozen=True)

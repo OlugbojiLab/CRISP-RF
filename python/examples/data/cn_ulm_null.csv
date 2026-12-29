@@ -1,0 +1,6 @@
+case,draw,window_15_17_percent_moho,largest_percent_moho,largest_time_s,events
+"crust-only, no MLD",0,0.0,0.0,6.03,249
+"crust-only, no MLD",1,0.0,0.0,6.03,249
+"crust-only, no MLD",2,0.0,0.0,6.03,249
+"5 percent MLD, ETMT",0,11.99,11.99,16.05,249
+"5 percent MLD, MTC",0,14.2,14.2,16.07,249

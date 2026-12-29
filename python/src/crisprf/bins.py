@@ -1,6 +1,6 @@
-"""Distance and slowness bins used by the receiver-function drivers.
+"""Distance and slowness bins used by the receiver-function stacking.
 
-The drivers bin by epicentral distance and carry the ray parameter at each bin
+The stacking bins by epicentral distance and carry the ray parameter at each bin
 edge. ``MTCRF_ET.m`` builds
 
 - ``binedge = binmin : bindelta : binmax`` and ``nbins = len(binedge) - 1``;
@@ -126,7 +126,7 @@ def make_bins(
     bindelta: float,
     binwidth: float,
 ) -> BinTable:
-    """Build the driver's bin table from one station's events."""
+    """Build the stacking bin table from one station's events."""
     edges = distance_edges(binmin, binmax, bindelta)
     return BinTable(
         distance_edges=edges,

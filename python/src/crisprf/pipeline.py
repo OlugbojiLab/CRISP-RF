@@ -38,7 +38,7 @@ from .migrate import mig_pws, migrate_and_stack_rf
 from .preprocess import Gather, gather_from_stream, read_allcomp, read_sac
 from .presets import Preset, get_preset
 from .radon import forward_radon_freq
-from .sparse import fista, srtis
+from .sparse import fista, srtis, starting_model
 from .times import travel_times_appx
 
 __all__ = [
@@ -100,6 +100,34 @@ DEFAULTS = {
 
 _SOLVERS = ("srtis", "srtfista")
 
+#: Keys a config may give in ``params`` that are not in :data:`DEFAULTS`.
+#: ``lam``, ``decon_window``, ``decon_method`` and ``filter_solver`` are the
+#: four the guide already documents; ``detrend`` and ``seed`` are the two
+#: settings the CN.ULM recipe needs and that the old run had no key for.
+_EXTRA_PARAM_KEYS = (
+    "lam",
+    "decon_window",
+    "decon_method",
+    "filter_solver",
+    "detrend",
+    "seed",
+)
+
+#: ``params`` keys of :data:`DEFAULTS` that reach the waveform preprocessing.
+_PREPROCESS_DEFAULTS = (
+    "before_p",
+    "after_p",
+    "include_noise",
+    "nsewin",
+    "timedur",
+    "timeshift",
+    "baz_range",
+    "dist_range",
+    "snr_range",
+    "pvel",
+    "svel",
+)
+
 
 @dataclass
 class FilterResult:
@@ -112,8 +140,9 @@ class FilterResult:
     qs : ndarray, shape (nq,)
         Curvatures, s/(s/km)^2.
     m0 : ndarray or None
-        Starting damped least-squares model, ``(nt, nq)``; ``None`` for
-        SRTFISTA, whose solver does not expose it.
+        Starting damped least-squares model, ``(nt, nq)``. SRTIS returns it;
+        SRTFISTA returns it only when the mask has an amplitude test (the
+        model whose sign the mask used), and ``None`` otherwise.
     model : ndarray, shape (nt, nq)
         Model the solver returned before the mask.
     mask : ndarray of bool, shape (nq, nt)
@@ -190,36 +219,49 @@ def _open_value(preset, name, explicit, default):
 
 
 def _model_arrays(model):
-    """``(H, Vp, Vs, target)`` from a dict, a 3-sequence, or ``None``."""
+    """``(H, Vp, Vs, target)`` from a dict, a 3-sequence, or ``None``.
+
+    ``H``, ``Vp`` and ``Vs`` must have the same length and ``target`` must name
+    one of the interfaces; otherwise the error says so.
+    """
     if model is None:
-        return (
-            np.asarray(DEFAULTS["H"], dtype=float),
-            np.asarray(DEFAULTS["Vp"], dtype=float),
-            np.asarray(DEFAULTS["Vs"], dtype=float),
-            int(DEFAULTS["target"]),
-        )
-    if isinstance(model, dict):
+        H = np.asarray(DEFAULTS["H"], dtype=float)
+        Vp = np.asarray(DEFAULTS["Vp"], dtype=float)
+        Vs = np.asarray(DEFAULTS["Vs"], dtype=float)
+        target = int(DEFAULTS["target"])
+    elif isinstance(model, dict):
         H = np.asarray(model["H"], dtype=float)
         Vp = np.asarray(model["Vp"], dtype=float)
         Vs = np.asarray(model["Vs"], dtype=float)
         target = int(model.get("target", DEFAULTS["target"]))
-        return H, Vp, Vs, target
-    seq = list(model)
-    if len(seq) == 4 and np.isscalar(seq[3]):
-        return (
-            np.asarray(seq[0], dtype=float),
-            np.asarray(seq[1], dtype=float),
-            np.asarray(seq[2], dtype=float),
-            int(seq[3]),
+    else:
+        seq = list(model)
+        if len(seq) == 4 and np.isscalar(seq[3]):
+            H = np.asarray(seq[0], dtype=float)
+            Vp = np.asarray(seq[1], dtype=float)
+            Vs = np.asarray(seq[2], dtype=float)
+            target = int(seq[3])
+        elif len(seq) == 3:
+            H = np.asarray(seq[0], dtype=float)
+            Vp = np.asarray(seq[1], dtype=float)
+            Vs = np.asarray(seq[2], dtype=float)
+            target = int(DEFAULTS["target"])
+        else:
+            raise ValueError(
+                "model must be a dict with H, Vp, Vs (and target) or a 3- or 4-sequence"
+            )
+    H, Vp, Vs = H.ravel(), Vp.ravel(), Vs.ravel()
+    if not (H.size == Vp.size == Vs.size):
+        raise ValueError(
+            "H, Vp and Vs must have the same length; got "
+            f"{H.size}, {Vp.size}, {Vs.size}"
         )
-    if len(seq) == 3:
-        return (
-            np.asarray(seq[0], dtype=float),
-            np.asarray(seq[1], dtype=float),
-            np.asarray(seq[2], dtype=float),
-            int(DEFAULTS["target"]),
+    if not 1 <= target <= H.size:
+        raise ValueError(
+            f"target {target} is not an interface of a {H.size}-layer model "
+            "(1-based, counting from the top)"
         )
-    raise ValueError("model must be a dict with H, Vp, Vs (and target) or a 3- or 4-sequence")
+    return H, Vp, Vs, target
 
 
 def _figure_model(crust):
@@ -556,32 +598,44 @@ def filter_rf(
     )
 
     nt = t_cut.size
+    dtc = float(t_cut[1] - t_cut[0])
+    # An amplitude test reads the sign of the model the inversion starts from,
+    # so the mask is built from that least-squares model. With no amplitude
+    # test only the shape of the array is used, as in the MATLAB.
+    if mask_amplitude in ("positive", "negative"):
+        m_start = starting_model(
+            d_cut.T, dtc, rayp, qs, fmin, fmax, mu, order,
+        )
+        mask_source = m_start.T
+    else:
+        m_start = None
+        mask_source = np.zeros((qs.size, nt))
     Kmask, _ = kdiag_mask(
-        np.zeros((qs.size, nt)), t_cut, qs, H, Vp, Vs, target,
+        mask_source, t_cut, qs, H, Vp, Vs, target,
         band=mask_band, time_range=mask_time_range, amplitude=mask_amplitude,
     )
     Kt = Kmask.T
 
     if solver == "srtis":
         res = srtis(
-            d_cut.T, float(t_cut[1] - t_cut[0]), rayp, qs,
+            d_cut.T, dtc, rayp, qs,
             fmin=fmin, fmax=fmax, mu=mu, alpha=alpha, tstep=tstep,
             maxiter=maxiter, Kmask=Kt, order=order,
         )
         m0 = res.m0
         model_out = res.mk1
         rebuilt_nt = res.dfilt if res.dfilt is not None else forward_radon_freq(
-            (model_out * Kt).T, float(t_cut[1] - t_cut[0]), rayp, qs,
+            model_out * Kt, dtc, rayp, qs,
             order, fmin, fmax, mode=rebuild_mode,
         )
     else:
         model_out = fista(
-            d_cut.T, float(t_cut[1] - t_cut[0]), rayp, qs, fmin, fmax,
+            d_cut.T, dtc, rayp, qs, fmin, fmax,
             float(lam), mu, maxiter, order=order, seed=seed,
         )
-        m0 = None
+        m0 = m_start
         rebuilt_nt = forward_radon_freq(
-            (model_out * Kt).T, float(t_cut[1] - t_cut[0]), rayp, qs,
+            model_out * Kt, dtc, rayp, qs,
             order, fmin, fmax, mode=rebuild_mode,
         )
 
@@ -663,15 +717,20 @@ def _load_config(config):
     return json.loads(text)
 
 
-def _source_gather(cfg, preset):
+def _source_gather(cfg, preset, user):
     source = cfg.get("source", {}) or {}
     for key in ("sac_dir", "gather_file", "rf_file", "public"):
         if key in cfg and key not in source:
             source[key] = cfg[key]
+    # Explicit params win, then a legacy key of ``source``, then the default.
     pre = {k: source[k] for k in _PREPROCESS_KEYS if k in source}
-    for key in ("before_p", "after_p"):
-        if key in source:
+    for key in _PREPROCESS_DEFAULTS:
+        if key in user:
+            pre[key] = user[key]
+        elif key in source:
             pre[key] = source[key]
+        else:
+            pre[key] = DEFAULTS[key]
     if "sac_dir" in source:
         return "gather", gather_from_stream(read_sac(source["sac_dir"]), **pre)
     if "gather_file" in source:
@@ -720,6 +779,36 @@ def _source_gather(cfg, preset):
     )
 
 
+def _model_from_params(user, params):
+    """The mask model from ``params``, validated, as a filter_rf ``model`` dict.
+
+    ``H``, ``Vp`` and ``Vs`` must be given together, because a mask built from
+    a user thickness with default velocities is not a model anyone chose. The
+    three must have equal length and ``target`` must name one of them.
+    """
+    given = [key for key in ("H", "Vp", "Vs") if key in user]
+    if given and len(given) != 3:
+        missing = [key for key in ("H", "Vp", "Vs") if key not in user]
+        raise ValueError(
+            f"params must give H, Vp and Vs together; missing {missing}"
+        )
+    H = np.asarray(params["H"], dtype=float).ravel()
+    Vp = np.asarray(params["Vp"], dtype=float).ravel()
+    Vs = np.asarray(params["Vs"], dtype=float).ravel()
+    if not (H.size == Vp.size == Vs.size):
+        raise ValueError(
+            "H, Vp and Vs must have the same length; got "
+            f"{H.size}, {Vp.size}, {Vs.size}"
+        )
+    target = int(params["target"])
+    if not 1 <= target <= H.size:
+        raise ValueError(
+            f"target {target} is not an interface of a {H.size}-layer model "
+            "(1-based, counting from the top)"
+        )
+    return {"H": H.tolist(), "Vp": Vp.tolist(), "Vs": Vs.tolist(), "target": target}
+
+
 def run(config, crust=None) -> RunResult:
     """Run the whole chain from a configuration.
 
@@ -734,7 +823,11 @@ def run(config, crust=None) -> RunResult:
         ``cache_dir``, and optional magnitude and distance bounds).
     ``params``
         Overrides of :data:`DEFAULTS` for the preprocessing, deconvolution and
-        filter stages.
+        filter stages, plus ``lam``, ``decon_window``, ``decon_method``,
+        ``filter_solver``, ``detrend`` and ``seed``. An unknown key raises
+        instead of being ignored. ``H``, ``Vp``, ``Vs`` and ``target`` set the
+        mask model; give ``H``, ``Vp`` and ``Vs`` together and with equal
+        length. The order is ``params``, then a preset, then :data:`DEFAULTS`.
     ``crust``
         Optional velocity model for the predicted-phase lines in the
         receiver-function figure, in the form ``{"H": [...], "Vp": [...],
@@ -764,14 +857,27 @@ def run(config, crust=None) -> RunResult:
     cfg = _load_config(config)
     preset = _preset(cfg.get("preset"))
     user = dict(cfg.get("params", {}) or {})
+    unknown = sorted(
+        key for key in user
+        if key not in DEFAULTS and key not in _EXTRA_PARAM_KEYS
+    )
+    if unknown:
+        valid = sorted(DEFAULTS) + list(_EXTRA_PARAM_KEYS)
+        raise ValueError(
+            f"unknown parameter key(s) {unknown} in params; valid keys: {valid}"
+        )
     params = dict(DEFAULTS)
     params.update(user)
+    model = _model_from_params(user, params)
+    params.update({key: model[key] for key in ("H", "Vp", "Vs", "target")})
+    params["detrend"] = bool(user.get("detrend", True))
+    params["seed"] = user.get("seed")
     out = Path(cfg.get("output_dir", "crisprf_out"))
     out.mkdir(parents=True, exist_ok=True)
     name = str(cfg.get("name", "station"))
     figure_model = _figure_model(crust if crust is not None else cfg.get("crust"))
 
-    kind, loaded = _source_gather(cfg, preset)
+    kind, loaded = _source_gather(cfg, preset, user)
     rejected = []
     failures = []
     gather = None
@@ -808,6 +914,7 @@ def run(config, crust=None) -> RunResult:
         decon.rad_rf[:, finite].T,
         decon.time,
         decon.bin[finite, 1],
+        model=model,
         preset=preset,
         solver=user.get("filter_solver", user.get("solver")),
         qmin=params["qmin"],
@@ -826,6 +933,8 @@ def run(config, crust=None) -> RunResult:
         order=params["order"],
         rebuild_mode=params["rebuild_mode"],
         t_window=params["filter_twin"],
+        detrend=params["detrend"],
+        seed=params["seed"],
     )
 
     filtered_decon = DeconResult(

@@ -1,0 +1,6 @@
+change,largest_percent_moho,largest_time_s,window_16_18_percent_moho
+"none (SNR 5, 1.5 Hz, ETMT, M 5.5)",5.1,16.28,5.1
+SNR 5 to 2,4.8,16.3,4.8
+1.5 to 2 Hz,3.6,16.28,3.6
+magnitude 5.5 to 6,5.1,16.28,5.1
+ETMT to MTC,5.2,6.88,1.9

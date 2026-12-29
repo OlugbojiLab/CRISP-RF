@@ -55,8 +55,8 @@ case. All tests are offline unless marked `network`.
 | `shftwndo.m` | cut noise and signal windows, high-pass | `preprocess.shift_window` | `test_preprocess.py::test_shftwndo_full_chain` | covered |
 | `shrink_tdsrt.m` | SRTIS shrink step | `sparse.shrink_tdsrt` | `test_sparse.py::test_shrink_tdsrt_golden` | covered |
 | `shrink_tdsrt_mask.m` | masked SRTIS shrink step | `sparse.shrink_tdsrt_mask` | `test_sparse.py::test_shrink_tdsrt_mask_golden` | covered |
-| `sparse_inverse_radon_data.m` | SRTIS with stacking and rebuild (GJI driver) | `sparse.srtis` | `test_sparse.py::test_srtis_kmbl_golden` | covered |
-| `sparse_inverse_radon_fista.m` | SRTFISTA driver | `sparse.fista` | `test_sparse.py::test_fista_lambda_14_golden` | covered |
+| `sparse_inverse_radon_data.m` | SRTIS with stacking and rebuild (GJI script) | `sparse.srtis` | `test_sparse.py::test_srtis_kmbl_golden` | covered |
+| `sparse_inverse_radon_fista.m` | SRTFISTA script | `sparse.fista` | `test_sparse.py::test_fista_lambda_14_golden` | covered |
 | `srtis.m` | SRTIS without plotting | `sparse.srtis` | `test_sparse.py::test_srtis_kmbl_golden` | covered |
 | `srtisTrace.m` | instrumented SRTIS | `sparse.srtis_trace` | `test_sparse.py::test_srtis_trace_synth70_golden` | covered |
 | `stackwithovlpRFs.m` | coherence-weighted stack into overlapping bins | `decon.stack_overlapping_bins` | `test_decon.py::test_stack_overlapping_bins` | covered |

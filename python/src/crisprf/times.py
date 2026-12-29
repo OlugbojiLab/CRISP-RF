@@ -3,7 +3,7 @@
 MATLAB references: ``get_q_t.m`` and ``travelTimesAppx.m`` (lab code, translated);
 ``calculateArrivalTimes.m`` and ``raypToEpiDist.m`` (third-party wrappers, replaced
 by ObsPy and by a pure table interpolation); the time-to-depth conversion is
-inline in the depth-panel analysis driver (no standalone MATLAB function).
+inline in the depth-panel analysis script (no standalone MATLAB function).
 
 Units
 -----

@@ -19,7 +19,7 @@ Conventions (from the MATLAB reference):
   from north.
 - ``Gather.time`` is the time axis of the saved window, starting at zero at the
   first kept sample. It is **not** the time after the event origin: in the
-  driver the first sample is ``Ptime - include_noise`` seconds after the cut
+  reference processing the first sample is ``Ptime - include_noise`` seconds after the cut
   start, which is ``beforeP`` seconds before the P arrival (see
   :func:`shift_window`).
 - A positive radial (``R``) amplitude is motion **away from** the source, that

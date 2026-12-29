@@ -1,0 +1,27 @@
+source:
+  rf_file: data/cn_ulm_RF.mat
+params:
+  solver: srtfista
+  lam: 1.0
+  mask_band: [-10.0, 300.0]
+  mask_time_range: [6.0, 35.0]
+  mask_amplitude: negative
+  H: [2.8, 14.83, 13.18, 120.0, 0.0]
+  Vp: [5.0, 6.10, 6.50, 6.90, 8.15]
+  Vs: [2.85, 3.53, 3.71, 3.93, 4.52]
+  target: 4
+  qmin: -800.0
+  qmax: 800.0
+  nq: 600
+  filter_twin: [6.0, 35.0]
+  detrend: false
+  seed: 1
+  rebuild_mode: as_run
+  mu: 50.0
+  fmin: 0.0
+  fmax: 10.0
+  maxiter: 30
+  order: 2
+output_dir: crisprf_out
+name: cn_ulm
+crust: {H: [35.0, 0.0], Vp: [6.5, 8.15], Vs: [3.71, 4.52], target: 1}

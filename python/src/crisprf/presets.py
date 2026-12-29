@@ -166,7 +166,7 @@ PRESETS: dict[str, Preset] = {
             "for the X-discontinuity",
             "lam": "not established: the paper states no lambda for the SRTIS examples",
             "decon": "moving-window migration multi-taper correlation, MTCRF "
-            "(Park & Levin); the repo driver b1_runMTC.m line 25 calls MTCRF with "
+            "(Park & Levin); the repo script b1_runMTC.m line 25 calls MTCRF with "
             "P 2.5, K 2. The KMBL figure used the P 4, K 3 copy, recorded here as "
             "method mtc_kmbl",
             "decon_window_s": "not used by standard MTCRF: the multitaper runs on the "
@@ -283,18 +283,18 @@ PRESETS: dict[str, Preset] = {
             "solver": "G3 2025 Fig. 2: SRTFISTA",
             "band_hz": "G3 2025 Fig. 2: 1.5 Hz",
             "lam": "not established: no value recorded",
-            "decon": "both driver copies call MTCRF_ET; the paper names extended "
+            "decon": "both script copies call MTCRF_ET; the paper names extended "
             "multi-taper correlation",
-            "decon_window_s": "not established: 10 s in the newer driver pair and "
+            "decon_window_s": "not established: 10 s in the newer script pair and "
             "20 s in the 2024 copy, and neither reproduces the saved products; the "
             "paper does not state the window",
-            "decon_overlap": "0.75 in both driver copies",
+            "decon_overlap": "0.75 in both script copies",
             "taper_nw": "P = 2.5 in a0_setupparameters.m",
             "taper_k": "K = 2 in a0_setupparameters.m",
-            "bin_width_deg": "binparams 30:1:90 w8 in the newer driver (8-degree "
+            "bin_width_deg": "binparams 30:1:90 w8 in the newer script (8-degree "
             "stacking window on 1-degree bins); the 2024 copy uses w7; the paper's "
             "'1-degree bins' is the bin spacing",
-            "decon_by_region": "not used: one configuration per driver pair",
+            "decon_by_region": "not used: one configuration per script pair",
         },
     ),
     "tecto2025": Preset(
@@ -365,7 +365,7 @@ PRESETS: dict[str, Preset] = {
             "band_hz": "Mosaic Fig. 1: 1.5 Hz",
             "lam": "not established: a hand-picked lambda per station, not stored per "
             "station",
-            "decon": "the as-run driver calls MTCRF_ET on every continent and run "
+            "decon": "the as-run script calls MTCRF_ET on every continent and run "
             "date read; the per-region entry is in decon_by_region",
             "decon_window_s": "10 s: exact re-runs for Asia, Europe, Oceania and South "
             "America; strongly supported for North America (US and Alaska) and inferred "
@@ -375,7 +375,7 @@ PRESETS: dict[str, Preset] = {
             "taper_k": "K = 2 in the as-run calls",
             "bin_width_deg": "as-run binparams 30:1:90 w8",
             "decon_by_region": "exact re-runs confirm MTCRF_ET for Asia, Europe, Oceania "
-            "and South America; both Africa drivers call it, without an exact re-run; for "
+            "and South America; both Africa scripts call it, without an exact re-run; for "
             "North America (US and Alaska) the saved variances rule out standard MTCRF",
         },
     ),

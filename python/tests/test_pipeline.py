@@ -278,3 +278,270 @@ def test_run_saves_radon_and_pws_matches_notebook02(tmp_path):
     win = (tau > 11.0) & (tau < 14.0)
     trough = float(tau[win][np.argmin(pws[win])])
     assert abs(trough - 12.550) <= 0.025
+
+
+KMBL_RF = EXAMPLES / "nb02_AU_KMBL_RF.mat"
+CN_ULM_RF = EXAMPLES / "cn_ulm_RF.mat"
+CN_ULM_MODEL = {
+    "H": [2.8, 14.83, 13.18, 120.0, 0.0],
+    "Vp": [5.0, 6.10, 6.50, 6.90, 8.15],
+    "Vs": [2.85, 3.53, 3.71, 3.93, 4.52],
+    "target": 4,
+}
+CN_ULM_GUIDE = {
+    "solver": "srtfista", "lam": 1.0,
+    "mask_band": [-10.0, 300.0], "mask_time_range": [6.0, 35.0],
+    "mask_amplitude": "negative",
+    "qmin": -800.0, "qmax": 800.0, "nq": 600,
+    "filter_twin": [6.0, 35.0], "detrend": False, "seed": 1,
+    "rebuild_mode": "as_run", "mu": 50.0, "fmin": 0.0, "fmax": 10.0,
+    "maxiter": 30, "order": 2, **CN_ULM_MODEL,
+}
+
+
+def test_run_unknown_param_key_fails(tmp_path):
+    cfg = {
+        "name": "bogus",
+        "output_dir": str(tmp_path),
+        "source": {"rf_file": str(KMBL_RF)},
+        "params": {"filter_twin": None, "not_a_key": 1},
+    }
+    with pytest.raises(ValueError, match="not_a_key"):
+        run(cfg)
+
+
+def test_run_incomplete_model_fails(tmp_path):
+    for params, match in (
+        ({"H": [20.0, 0.0]}, "together"),
+        ({"H": [20.0, 0.0], "Vp": [6.0, 8.0]}, "together"),
+        ({"H": [20.0, 0.0], "Vp": [6.0, 8.0], "Vs": [3.5]}, "same length"),
+        ({"H": [20.0, 0.0], "Vp": [6.0, 8.0], "Vs": [3.5, 4.4], "target": 3},
+         "target"),
+    ):
+        cfg = {
+            "name": "bad",
+            "output_dir": str(tmp_path),
+            "source": {"rf_file": str(KMBL_RF)},
+            "params": {"filter_twin": None, **params},
+        }
+        with pytest.raises(ValueError, match=match):
+            run(cfg)
+
+
+def test_run_params_model_reaches_the_mask(tmp_path):
+    model = {"H": [20.0, 0.0], "Vp": [6.0, 8.0], "Vs": [3.5, 4.4], "target": 1}
+    cfg = {
+        "name": "model",
+        "output_dir": str(tmp_path),
+        "source": {"rf_file": str(KMBL_RF)},
+        "params": {"filter_twin": None, **model},
+    }
+    result = run(cfg)
+    record = json.loads(open(result.params_path, encoding="utf-8").read())
+    assert record["filter"]["model"] == model
+    assert record["defaults"]["H"] == model["H"]
+    assert record["defaults"]["target"] == 1
+
+    g = sio.loadmat(KMBL_RF)
+    t = g["time"].ravel()
+    qs = np.linspace(DEFAULTS["qmin"], DEFAULTS["qmax"], DEFAULTS["nq"])
+    custom, _ = kdiag_mask(np.zeros((qs.size, t.size)), t, qs,
+                           model["H"], model["Vp"], model["Vs"], model["target"])
+    default, _ = kdiag_mask(np.zeros((qs.size, t.size)), t, qs,
+                            list(DEFAULTS["H"]), list(DEFAULTS["Vp"]),
+                            list(DEFAULTS["Vs"]), DEFAULTS["target"])
+    assert not np.array_equal(custom, default)
+    np.testing.assert_array_equal(result.filtered.mask, custom)
+    assert not np.array_equal(result.filtered.mask, default)
+
+
+def test_run_params_detrend_and_seed_reach_the_filter(tmp_path):
+    def once(name, detrend, seed):
+        cfg = {
+            "name": name,
+            "output_dir": str(tmp_path),
+            "source": {"rf_file": str(KMBL_RF)},
+            "params": {"filter_twin": None, "solver": "srtfista", "lam": 0.8,
+                       "detrend": detrend, "seed": seed},
+        }
+        return run(cfg)
+
+    a = once("detrended", True, 7)
+    b = once("raw", False, 7)
+    record = json.loads(open(a.params_path, encoding="utf-8").read())
+    assert record["filter"]["detrend"] is True
+    assert record["filter"]["seed"] == 7
+    assert not np.array_equal(a.filtered.model, b.filtered.model), \
+        "detrend must change the model"
+
+    cfg = {
+        "name": "noseed",
+        "output_dir": str(tmp_path),
+        "source": {"rf_file": str(KMBL_RF)},
+        "params": {"filter_twin": None, "solver": "srtfista", "lam": 0.8},
+    }
+    with pytest.raises(ValueError, match="seed"):
+        run(cfg)
+
+
+def test_run_preprocess_params_reach_gather_from_stream(tmp_path, monkeypatch):
+    from crisprf import pipeline as P
+
+    seen = {}
+
+    class _Stop(Exception):
+        pass
+
+    def fake_gather(streams, **kw):
+        seen.update(kw)
+        raise _Stop
+
+    monkeypatch.setattr(P, "read_sac", lambda path: ["dummy"])
+    monkeypatch.setattr(P, "gather_from_stream", fake_gather)
+    given = {
+        "before_p": 100.0, "after_p": 250.0, "include_noise": 8.0,
+        "nsewin": 80.0, "timedur": 110.0, "timeshift": 0.5,
+        "baz_range": [10.0, 350.0], "dist_range": [35.0, 85.0],
+        "snr_range": [3.0, 90.0], "pvel": 6.9, "svel": 4.0,
+    }
+    cfg = {"source": {"sac_dir": "unused"}, "params": given}
+    with pytest.raises(_Stop):
+        P.run(cfg)
+    for key, value in given.items():
+        assert seen[key] == value, key
+
+
+def test_run_figure_params_reach_the_plots(tmp_path, monkeypatch):
+    import crisprf.plot as plot
+
+    seen = {}
+    for name in ("gather_figure", "radon_image", "stack_panel"):
+        original = getattr(plot, name)
+
+        def wrap(*args, _name=name, _original=original, **kwargs):
+            seen[_name] = kwargs
+            return _original(*args, **kwargs)
+
+        monkeypatch.setattr(plot, name, wrap)
+    cfg = {
+        "name": "fig",
+        "output_dir": str(tmp_path),
+        "source": {"rf_file": str(KMBL_RF)},
+        "params": {"filter_twin": None, "twin": [2.0, 18.0],
+                   "qwin": [-300.0, 300.0]},
+    }
+    run(cfg)
+    assert tuple(seen["gather_figure"]["t_window"]) == (2.0, 18.0)
+    assert tuple(seen["radon_image"]["q_window"]) == (-300.0, 300.0)
+    assert tuple(seen["stack_panel"]["t_window"]) == (2.0, 18.0)
+
+
+def test_cn_ulm_guide_config_known_answer(tmp_path):
+    """The Section 6.1 config reproduces notebook 08: 16.27 s, 3.9 per cent.
+
+    The percentage is measured as the notebook measures it, against the
+    largest stack amplitude in 3-6 s of the input receiver functions.
+    """
+    cfg = {
+        "name": "cn_ulm",
+        "output_dir": str(tmp_path),
+        "source": {"rf_file": str(CN_ULM_RF)},
+        "params": dict(CN_ULM_GUIDE),
+    }
+    result = run(cfg)
+    record = json.loads(open(result.params_path, encoding="utf-8").read())
+    assert record["filter"]["model"] == CN_ULM_MODEL
+    assert int(np.load(result.radon_path)["mask"].sum()) == 64883
+
+    rf = sio.loadmat(CN_ULM_RF)
+    t_in = rf["time"].ravel()
+    moho = rf["radRF"].astype(float).mean(1)[(t_in > 3.0) & (t_in < 6.0)].max()
+    out = sio.loadmat(result.filtered_path)
+    t = out["time"].ravel()
+    stack = out["radRF"].astype(float).mean(1)
+    j = int(stack.argmin())
+    assert abs(t[j] - 16.27) <= 0.05, f"trough at {t[j]:.2f} s"
+    assert abs(-100.0 * stack[j] / moho - 3.9) <= 0.2, \
+        f"trough is {-100.0 * stack[j] / moho:.2f} per cent of the Moho"
+
+
+def test_cn_ulm_guide_config_file_matches():
+    """The YAML shipped with the examples is the config the test runs."""
+    yaml = pytest.importorskip("yaml")
+    cfg = yaml.safe_load((EXAMPLES.parent / "cn_ulm_config.yaml").read_text(encoding="utf-8"))
+    assert cfg["source"]["rf_file"] == "data/cn_ulm_RF.mat"
+    assert cfg["params"] == CN_ULM_GUIDE
+    assert cfg["crust"] == {"H": [35.0, 0.0], "Vp": [6.5, 8.15],
+                            "Vs": [3.71, 4.52], "target": 1}
+
+
+def test_run_decon_params_reach_receiver_functions(tmp_path, monkeypatch):
+    from crisprf import pipeline as P
+
+    seen = {}
+
+    class _Stop(Exception):
+        pass
+
+    def fake_receiver_functions(gather, **kw):
+        seen.update(kw)
+        raise _Stop
+
+    monkeypatch.setattr(P, "read_allcomp", lambda path: object())
+    monkeypatch.setattr(P, "receiver_functions", fake_receiver_functions)
+    given = {
+        "decon": "etmt", "decon_window": 10.0, "fcut": 1.2,
+        "overlap": 0.5, "taper_nw": 3.5, "taper_k": 3,
+        "binmin": 32.0, "binmax": 78.0, "bindelta": 2.0, "binwidth": 7.0,
+    }
+    cfg = {"source": {"gather_file": "unused"}, "params": given}
+    with pytest.raises(_Stop):
+        P.run(cfg)
+    assert seen["method"] == "etmt"
+    assert seen["fcut"] == 1.2
+    assert seen["window"] == 10.0
+    assert seen["overlap"] == 0.5
+    assert seen["p"] == 3.5
+    assert seen["k"] == 3
+    assert (seen["binmin"], seen["binmax"], seen["bindelta"], seen["binwidth"]) == \
+        (32.0, 78.0, 2.0, 7.0)
+
+
+def test_run_filter_params_reach_filter_rf(tmp_path, monkeypatch):
+    from crisprf import pipeline as P
+
+    seen = {}
+
+    class _Stop(Exception):
+        pass
+
+    def fake_filter_rf(*args, **kw):
+        seen.update(kw)
+        seen["args"] = args
+        raise _Stop
+
+    monkeypatch.setattr(P, "filter_rf", fake_filter_rf)
+    given = {
+        "solver": "srtfista", "lam": 1.0,
+        "qmin": -900.0, "qmax": 900.0, "nq": 500,
+        "fmin": 0.1, "fmax": 9.0, "mu": 40.0, "alpha": 0.02,
+        "tstep": 0.4, "maxiter": 25, "order": 3,
+        "mask_band": [-20.0, 250.0], "mask_amplitude": "negative",
+        "mask_time_range": [5.0, 30.0], "rebuild_mode": "corrected",
+        "filter_twin": [1.0, 25.0], "detrend": False, "seed": 3,
+    }
+    cfg = {
+        "name": "filter",
+        "output_dir": str(tmp_path),
+        "source": {"rf_file": str(KMBL_RF)},
+        "params": given,
+    }
+    with pytest.raises(_Stop):
+        P.run(cfg)
+    assert seen["model"] == {"H": [31.0, 34.0, 0.0], "Vp": [6.4, 8.1, 8.0],
+                             "Vs": [3.85, 4.5, 4.3], "target": 2}
+    for key, value in given.items():
+        if key == "filter_twin":
+            assert seen["t_window"] == value
+        else:
+            assert seen[key] == value, key

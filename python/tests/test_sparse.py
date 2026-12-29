@@ -217,3 +217,17 @@ def test_synth70_pws_trough_golden():
     win = (t > 7.0) & (t < 9.0)
     trough = float(t[win][np.argmin(pws[win])])
     assert abs(trough - 7.375) <= 0.05
+
+
+def test_starting_model_matches_fista_trace_m0():
+    """The mask's starting model is the one the solvers start from."""
+    from crisprf.sparse import starting_model
+
+    rng = np.random.default_rng(0)
+    d = rng.standard_normal((120, 12))
+    dt = 0.025
+    p = np.linspace(0.04, 0.08, 12)
+    qs = np.linspace(-800.0, 800.0, 80)
+    m = starting_model(d, dt, p, qs, 0.0, 10.0, 50.0, 2)
+    _, trace = fista_trace(d, dt, p, qs, 0.0, 10.0, 0.8, 50.0, 10, seed=1)
+    assert relmax(m, trace.m0) < 1e-12

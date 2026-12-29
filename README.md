@@ -27,7 +27,7 @@ model. Positive amplitudes are blue.*
 |---|---|
 | `python/` | the `crisp-rf` package (MIT): Radon operators, the SRTIS and SRTFISTA solvers, the diagonal mask, moveout correction and stacking, multitaper deconvolution, waveform preprocessing, FDSN download, distance bins, plotting and per-paper presets. The core functions are tested against the MATLAB reference. |
 | `matlab/` | the MATLAB reference implementation (lab code GPL-3.0-or-later): functions, the station workflow, the paper figure script, the third-party files each example needs, and regression tests against stored goldens. |
-| `python/examples/` | six notebooks, from a synthetic with a known answer to raw waveforms, and a rebuild of the published Figures 3, 4 and S7. |
+| `python/examples/` | seven notebooks, from a synthetic with a known answer to raw waveforms, and a rebuild of the published Figures 3, 4 and S7. |
 | `python/docs/gji2023_figures_3_and_4.pdf` | a printable copy of the three rebuilt figures. |
 | `docs/CRISP-RF_user_guide.pdf` | the user guide: the method, a worked example, how to choose the mask and solver settings, how to read the figures, checks and limits, function reference and troubleshooting. |
 | `docs/` | the figures used by this README and the user guide. |
@@ -95,6 +95,7 @@ that, pick by task.
 | compare SRTIS with SRTFISTA on one real station, step by step | [`02_srtis_step_by_step_KMBL.ipynb`](python/examples/02_srtis_step_by_step_KMBL.ipynb) |
 | follow a negative arrival near 70 km at three real stations | [`03_shallow_real_KOM_PSA00_SRDT.ipynb`](python/examples/03_shallow_real_KOM_PSA00_SRDT.ipynb) |
 | see which solver to trust on noisy data, and why | [`07_srtis_vs_srtfista.ipynb`](python/examples/07_srtis_vs_srtfista.ipynb) |
+| take one station from public records to a filtered receiver function | [`08_cn_ulm_waveforms_to_filtered_rf.ipynb`](python/examples/08_cn_ulm_waveforms_to_filtered_rf.ipynb) |
 
 ## Papers that use CRISP-RF
 
@@ -174,7 +175,7 @@ licences (`matlab/LICENSES.md`).
 
 - <sub>**Synthetics with known answers.** The short example above returns its trough at 7.83 s, the exact Ps time. Notebook 01's full chain, on a 600-cell curvature grid, places it at 7.70 s, 0.13 s early; its null model stays empty.</sub>
 - <sub>**MATLAB outputs.** The core Radon, mask, solver, migration and deconvolution functions have stored MATLAB R2022a goldens in `python/tests/data`, and `python/tests` compares the Python output with them. `matlab/tests/run_tests.m` runs the same cases in MATLAB and prints the maximum relative error. The tolerances are `1e-10` for the exact linear operators, `1e-6` for FFT-based and iterative steps and `3e-3` for the resampler.</sub>
-- <sub>**The example notebooks.** Notebooks 00-03, 06 and 07 run from top to bottom on the bundled data.</sub>
+- <sub>**The example notebooks.** Notebooks 00-03 and 06-08 run from top to bottom on the bundled data.</sub>
 - <sub>**The Moho time at NN.WCN.** The BSSA 2024 example gives its Ps conversion at 4.1 s; the package places it at 4.175 s, within 0.08 s of the published pick.</sub>
 - <sub>**The other published single-station figures were not reproduced**, because their exact inputs or scripts were not available. Their saved products do not carry the axes or mask settings the figures used.</sub>
 

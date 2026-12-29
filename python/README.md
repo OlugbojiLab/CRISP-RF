@@ -71,6 +71,7 @@ print("Ps trough at %.2f s" % trough)
 | `examples/03_shallow_real_KOM_PSA00_SRDT.ipynb` | three stations with a negative arrival near 70 km, each with its own time axis |
 | `examples/06_waveforms_to_receiver_function.ipynb` | raw three-component waveforms through preprocessing, binning and extended-time deconvolution |
 | `examples/07_srtis_vs_srtfista.ipynb` | SRTIS and SRTFISTA on the same synthetic, with the ten-draw comparison behind the penalty choice |
+| `examples/08_cn_ulm_waveforms_to_filtered_rf.ipynb` | CN.ULM from 249 public events to a filtered receiver function, with the tests that bound the result |
 
 Run them from `python/examples/` after installing the package; each reads the
 cut-down gathers in `examples/data/`. Start with notebook 00, which rebuilds the

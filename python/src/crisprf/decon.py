@@ -12,7 +12,7 @@ Methods
 ``mtc``
     Standard moving-window multitaper correlation (Park & Levin 2000), the
     whole trace tapered with ``P=2.5``, ``K=2``. This is the as-run
-    ``MTCRF.m`` driver: single-trace spectra, distance-bin stack, cosine
+    ``MTCRF.m`` script: single-trace spectra, distance-bin stack, cosine
     low-pass and inverse FFT.
 ``mtc_kmbl``
     The ``MTCRF.m`` copy with ``P=4``, ``K=3`` hard-coded, used for the KMBL
@@ -122,7 +122,7 @@ class DeconResult:
     time : ndarray, shape (nt,)
         Time axis in seconds, ``((0:nt-1) - floor(nt/2)) * dt``.
     rad_rf, trans_rf : ndarray
-        Radial and transverse receiver functions. For a driver method they are
+        Radial and transverse receiver functions. For a stacked method they are
         time-domain ``(nt, nbins)``; for a single-event core they are complex
         frequency-domain ``(nt, nwaves)``.
     var_r, var_t : ndarray, shape (nt, nwaves)
@@ -130,10 +130,10 @@ class DeconResult:
     bin : ndarray, shape (nbins, 2) or None
         Distance and ray-parameter centre of each stack bin, ``(deg, s/km)``.
         The lab ``_allComp`` header ``slow`` and the ``bin`` column of the
-        saved ``_RF.mat`` products are both s/km, and the MATLAB driver passes
+        saved ``_RF.mat`` products are both s/km, and the MATLAB script passes
         ``header.slow`` straight in as ``rayp``.
     domain : str
-        ``"time"`` for a driver, ``"frequency"`` for a single-event core.
+        ``"time"`` for a stacked result, ``"frequency"`` for a single-event core.
     nratio : ndarray, shape (nwaves,) or None
         Median ``S0 / SZZ`` over 0.1-1.5 Hz for ``etmt_damped``.
     s0, szz : ndarray or None
@@ -586,7 +586,7 @@ def deconvolve(
         ``"etmt_damped"``, ``"mtc_se"``, ``"mtc_se_damped"``, ``"etmt_se"``,
         ``"etmt_se_damped"``.
     fcut : float, optional
-        Cosine low-pass corner, Hz, applied to the stacked RFs by the driver
+        Cosine low-pass corner, Hz, applied to the stacked RFs by the stacking
         methods. Ignored by the single-event cores, which return the raw
         complex spectrum.
     p, k : optional
@@ -598,7 +598,7 @@ def deconvolve(
     overlap : float, optional
         Extended-time window overlap fraction (default 0.75).
     binedge : array_like, optional
-        Bin edges in degrees for the driver methods. The number of bins is
+        Bin edges in degrees for the stacked methods. The number of bins is
         ``len(binedge) - 1`` and the selection centres are ``binedge[1:]``.
     deltabin : float, optional
         Full stacking-window width in degrees.
@@ -608,7 +608,7 @@ def deconvolve(
         Ray parameter per trace in **s/km**, used only for the ``bin`` output.
         This is the unit of the lab ``_allComp`` header ``slow`` (verified:
         CN.GGN ``slow`` is 0.050-0.065 and the saved ``_RF.mat`` ``bin`` second
-        column carries the same values), and the MATLAB driver passes
+        column carries the same values), and the MATLAB script passes
         ``header.slow`` unchanged. It is not s/deg.
     nscale : float, array_like or None, optional
         Noise-power scale for the damped methods. ``None`` (default) uses the
