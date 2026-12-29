@@ -156,12 +156,15 @@ def test_receiver_functions_matches_notebook06():
         gather, method="etmt", fcut=1.5, window=10.0, overlap=0.75,
         p=2.5, k=2, binmin=30.0, binmax=90.0, bindelta=1.0, binwidth=8.0,
     )
-    # Both calls run the same chain, so the arrays must be bit-identical;
-    # assert_array_equal also treats matching NaNs as equal.
-    np.testing.assert_array_equal(got.rad_rf, expected.rad_rf)
-    np.testing.assert_array_equal(got.trans_rf, expected.trans_rf)
-    np.testing.assert_array_equal(got.var_r, expected.var_r)
-    np.testing.assert_array_equal(got.var_t, expected.var_t)
+    # Both calls run the same chain. On Apple chips with NumPy 1.26 the two
+    # runs differ by rounding (7e-16), so the limit is 1e-12 of the largest
+    # value. NaNs must be in the same places.
+    for name in ("rad_rf", "trans_rf", "var_r", "var_t"):
+        want = getattr(expected, name)
+        np.testing.assert_allclose(
+            getattr(got, name), want,
+            rtol=0, atol=1e-12 * np.nanmax(np.abs(want)), err_msg=name,
+        )
     np.testing.assert_array_equal(got.time, expected.time)
     np.testing.assert_array_equal(got.bin[:, 0], expected.bin[:, 0])
     # decon_inputs passes the slowness positionally, so notebook 06 also fills
