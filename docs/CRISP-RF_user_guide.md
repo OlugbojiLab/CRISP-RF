@@ -422,10 +422,40 @@ that names the key. The `crust` key does not change the mask.
 
 ## 6.3 Preparing your waveforms: best practice
 
-Deconvolve a band-limited record with the same window and filter you will use for the gather, and check one known Moho before stacking.
+We changed one choice at a time and asked two questions. In a synthetic with a
+known arrival, how often is it recovered (20 noise draws)? At the public station
+CN.ULM, how often does the largest trough stay at 15.5 to 17 s when the 249
+events are resampled (50 draws)? All tests use SRTFISTA.
 
-*(A longer version of this section is in preparation.)*
+Table: Recommended choices and the evidence for them. "Real" is the share of the 50 CN.ULM draws; "synthetic" is the share of 20 draws recovered.
 
+| choice | recommendation | evidence |
+|:------------------|:-------------------------------|:-------------------------------------------------|
+| Amplitude scaling | Do not normalise events or bins. If you must, rescale the penalty (below). | Real, penalty not rescaled: each event to its peak 12%, each bin to its rms 46%. Rescaled: 100%. |
+| Number of events | At least 100 | Real: 25 events 80%, 50 events 92%, 100 or more 100%. |
+| Bad events | Remove them before stacking. If you cannot, use the median. | Synthetic, one event in ten bad and its variance not showing it: variance weights fall from 95% to 60%; the median stays at 95%. |
+| Mask | Wide mask, negative amplitudes only, input from 6 s | Real: 100%, against 90 to 92% and a quarter of the amplitude with the GJI mask. The change in share is within the uncertainty; the loss of amplitude is clear. |
+| Frequency cut | 1.5 Hz or lower | Real: a 2 Hz cut lowers the trough from 5.1% to 3.6% of the Moho. An earlier synthetic test loses the arrival more often at 2 Hz. |
+| SNR threshold | 5 | No difference found. Real: 5, 7 and 10 all 100%. Lower thresholds were tested on synthetics only. |
+| Bin width | 8 degrees | No difference found. Real: 2, 4 and 8 degrees all 100%. |
+| Combining events | Inverse variance | No difference found on clean data between variance, SNR, mean and median. |
+
+![Real CN.ULM, 50 resamplings of the events. Left: share of draws with the largest trough at 15.5 to 17 s, with 95% intervals. Right: median time of that trough (dot) and its 5 to 95% range (bar). The dotted line is 16.28 s, the result of the recipe in section 5.](cn_ulm_bestpractice.png)
+
+**If you scale the data, rescale the penalty.** The SRTFISTA penalty $\lambda$
+is an absolute threshold. Scaling the data changes the size of $A^T d$, so the
+same $\lambda$ becomes too strong or too weak. Compute $\max|A^T d|$ before and
+after the scaling and use
+
+$$\lambda_{\text{new}} = \lambda_{\text{old}} \,
+\frac{\max|A^T d|_{\text{after}}}{\max|A^T d|_{\text{before}}}.$$
+
+Scaling also changes the ratio of the trough to the Moho, so do not compare
+amplitudes between differently scaled gathers.
+
+**Limits.** These tests use one station, one synthetic crust and 20 synthetic
+draws, so small differences would be missed. Repeat the resampling test at your
+own station before you interpret a weak arrival.
 
 # 7. Choosing the solver and the penalty
 
@@ -451,7 +481,7 @@ reject.
 Choose the penalty by a measurement, not by appearance. For the noisy Figure 4
 the choice was made by scanning six penalties with ten noise seeds and
 measuring the area of each arrival on the published colour scale. The median
-areas are in Table 2. An SRTIS alpha of 0.10 keeps every published arrival and
+areas are in Table 3. An SRTIS alpha of 0.10 keeps every published arrival and
 removes the streak outside the mask; 0.20 collapses the MD arrival.
 
 Table: Median area (s $\times$ q) of each arrival over ten noise seeds, with
@@ -481,7 +511,7 @@ curvature units of the known position, at their documented settings.
 Table: Results with noise, over ten draws. "Found" counts the known arrivals
 recovered, out of 60. MD/Moho here is the ratio of the filtered MD amplitude to
 the filtered Moho amplitude in the stack; the true value is -0.58. It differs
-from Table 2 because Table 2 measures an area on the peak/3 display, not a
+from Table 3 because Table 3 measures an area on the peak/3 display, not a
 stack amplitude. "Spurious" is the median share of model energy more than 1 s
 or 150 curvature units away from every known arrival.
 
