@@ -38,7 +38,7 @@ from .migrate import mig_pws, migrate_and_stack_rf
 from .preprocess import Gather, gather_from_stream, read_allcomp, read_sac
 from .presets import Preset, get_preset
 from .radon import forward_radon_freq
-from .sparse import fista, srtis, starting_model
+from .sparse import _lam_from_frac, fista, srtis, starting_model
 from .times import travel_times_appx
 
 __all__ = [
@@ -101,11 +101,13 @@ DEFAULTS = {
 _SOLVERS = ("srtis", "srtfista")
 
 #: Keys a config may give in ``params`` that are not in :data:`DEFAULTS`.
-#: ``lam``, ``decon_window``, ``decon_method`` and ``filter_solver`` are the
-#: four the guide already documents; ``detrend`` and ``seed`` are the two
-#: settings the CN.ULM recipe needs and that the old run had no key for.
+#: ``lam``, ``lam_frac``, ``decon_window``, ``decon_method`` and
+#: ``filter_solver`` are the five the guide documents; ``detrend`` and
+#: ``seed`` are the two settings the CN.ULM recipe needs and that the old run
+#: had no key for.
 _EXTRA_PARAM_KEYS = (
     "lam",
+    "lam_frac",
     "decon_window",
     "decon_method",
     "filter_solver",
@@ -459,6 +461,7 @@ def filter_rf(
     tstep: float | None = None,
     maxiter: int | None = None,
     lam: float | None = None,
+    lam_frac: float | None = None,
     mask_band: tuple[float, float] | None = None,
     mask_amplitude: str | None = None,
     mask_time_range: tuple[float, float] | None = None,
@@ -500,6 +503,13 @@ def filter_rf(
         Solver parameters, defaulting to ``a0``.
     lam : float
         SRTFISTA penalty; required (from ``lam`` or the preset).
+    lam_frac : float, optional
+        SRTFISTA penalty as a fraction of the data,
+        ``lam = lam_frac * max|A^T d|`` on the cut, detrended data and the
+        solver's own grid, band and FFT length. Overrides a preset's ``lam``
+        and cannot be given together with ``lam``. SRTIS is refused, not
+        ignored. The resolved ``lam`` and the fraction are recorded in
+        ``params``.
     mask_band, mask_amplitude, mask_time_range
         Passed to :func:`crisprf.mask.kdiag_mask`.
     rebuild_mode : {"as_run", "corrected"}
@@ -530,10 +540,22 @@ def filter_rf(
         mask_amplitude = preset.mask_amplitude
     if mask_time_range is None and preset is not None:
         mask_time_range = preset.mask_time_range
-    if lam is None and preset is not None:
+    if lam is not None and lam_frac is not None:
+        raise ValueError(
+            f"give either lam or lam_frac, not both (lam={lam!r}, "
+            f"lam_frac={lam_frac!r})"
+        )
+    if solver == "srtis" and lam_frac is not None:
+        raise ValueError(
+            "lam_frac applies to SRTFISTA only; solver is 'srtis'. Use alpha= "
+            "for SRTIS, or solver='srtfista'"
+        )
+    if lam is None and lam_frac is None and preset is not None:
         lam = preset.lam
-    if solver == "srtfista" and lam is None:
-        raise ValueError("SRTFISTA needs lam; pass lam= or use a preset that records it")
+    if solver == "srtfista" and lam is None and lam_frac is None:
+        raise ValueError(
+            "SRTFISTA needs lam; pass lam= or lam_frac=, or use a preset that records lam"
+        )
     rebuild_mode = DEFAULTS["rebuild_mode"] if rebuild_mode is None else rebuild_mode
     if rebuild_mode not in ("as_run", "corrected"):
         raise ValueError("rebuild_mode must be 'as_run' or 'corrected'")
@@ -629,6 +651,11 @@ def filter_rf(
             order, fmin, fmax, mode=rebuild_mode,
         )
     else:
+        if lam_frac is not None:
+            lam = _lam_from_frac(
+                d_cut.T, dtc, rayp, qs, fmin, fmax, lam_frac=lam_frac,
+                order=order,
+            )
         model_out = fista(
             d_cut.T, dtc, rayp, qs, fmin, fmax,
             float(lam), mu, maxiter, order=order, seed=seed,
@@ -655,6 +682,7 @@ def filter_rf(
         "preset_sources": dict(preset.sources) if preset is not None else {},
         "solver": solver,
         "lam": lam,
+        "lam_frac": lam_frac,
         "qs": {"qmin": float(qs[0]), "qmax": float(qs[-1]), "nq": int(qs.size)},
         "fmin": fmin,
         "fmax": fmax,
@@ -823,9 +851,9 @@ def run(config, crust=None) -> RunResult:
         ``cache_dir``, and optional magnitude and distance bounds).
     ``params``
         Overrides of :data:`DEFAULTS` for the preprocessing, deconvolution and
-        filter stages, plus ``lam``, ``decon_window``, ``decon_method``,
-        ``filter_solver``, ``detrend`` and ``seed``. An unknown key raises
-        instead of being ignored. ``H``, ``Vp``, ``Vs`` and ``target`` set the
+        filter stages, plus ``lam``, ``lam_frac``, ``decon_window``,
+        ``decon_method``, ``filter_solver``, ``detrend`` and ``seed``. An
+        unknown key raises instead of being ignored. ``H``, ``Vp``, ``Vs`` and ``target`` set the
         mask model; give ``H``, ``Vp`` and ``Vs`` together and with equal
         length. The order is ``params``, then a preset, then :data:`DEFAULTS`.
     ``crust``
@@ -927,6 +955,7 @@ def run(config, crust=None) -> RunResult:
         tstep=params["tstep"],
         maxiter=params["maxiter"],
         lam=user.get("lam"),
+        lam_frac=user.get("lam_frac"),
         mask_band=user.get("mask_band"),
         mask_amplitude=user.get("mask_amplitude"),
         mask_time_range=user.get("mask_time_range"),

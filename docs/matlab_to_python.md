@@ -63,6 +63,10 @@ case. All tests are offline unless marked `network`.
 | `travelTimesAppx.m` | approximate Ps, PpPs, PpSs times | `times.travel_times_appx` | `test_times.py::test_travel_times_appx_golden` | covered |
 | `urstr2date.m` | parse an IRIS date string | none | none | replaced by `obspy.UTCDateTime` in `fetch`; the parser is not needed |
 
+`lam_frac` in `sparse.fista`, `filter_rf` and `crisprf run` is Python only: the
+MATLAB `sparse_inverse_radon_fista.m` takes an absolute `lam` and has no
+equivalent.
+
 ## 2. `matlab/workflow` (7 files)
 
 | MATLAB file | What it does | Python equivalent | Covering test | Status |

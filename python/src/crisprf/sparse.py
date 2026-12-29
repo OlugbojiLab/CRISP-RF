@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .mask import kdiag_mask
-from .radon import ParabolicKernel, _damped_solve, forward_radon_freq
+from .radon import ParabolicKernel, _damped_solve, adjoint, forward_radon_freq
 
 __all__ = [
     "FistaTrace",
@@ -407,8 +407,59 @@ def srtis_trace(
     )
 
 
+def _lam_from_frac_value(lam_frac, peak, d):
+    """Validate ``lam_frac`` and return ``lam_frac * peak``.
+
+    ``peak`` is ``max|A^T d|`` on the solver's own data, grid, band and FFT
+    length. Raises when ``lam_frac`` is not finite or not positive, and when
+    the data has no energy for the penalty to scale.
+    """
+    try:
+        f = float(lam_frac)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"lam_frac must be a number, got {lam_frac!r}") from exc
+    if not np.isfinite(f) or f <= 0.0:
+        raise ValueError(f"lam_frac must be finite and > 0, got {lam_frac!r}")
+    if peak == 0.0:
+        if not np.any(np.asarray(d)):
+            raise ValueError("lam_frac needs data, but d is all zero")
+        raise ValueError(
+            "lam_frac gives lam = 0: d has no energy in the solver band, so "
+            "max|A^T d| is zero"
+        )
+    return f * peak
+
+
+def _lam_from_frac(d, dt, rayP, q, flow=0.0, fhigh=10.0, *, lam_frac, order=2,
+                   pieces=None):
+    """``lam = lam_frac * max|A^T d|`` on the solver's own operator.
+
+    ``A^T d`` is the time-domain adjoint (:func:`crisprf.radon.adjoint`) of the
+    data ``d`` on exactly the grid, band and padded FFT length that
+    :func:`fista` uses, so the returned penalty is the one a fixed ``lam``
+    would have to be for the same relative weight.
+
+    ``pieces`` lets :func:`_fista_core` reuse the kernel, spectrum and band
+    edges it has already built instead of computing them a second time.
+    """
+    d = np.asarray(d, dtype=float)
+    if d.ndim != 2:
+        raise ValueError("d must be 2-D (nt, nwaves)")
+    nt = d.shape[0]
+    if pieces is None:
+        nfft = _nfft_for(nt)
+        kernel = ParabolicKernel(rayP, q, nfft, dt, order)
+        D = np.fft.fft(d, nfft, axis=0)
+        ilow, ihigh = _band_edges(nfft, dt, flow, fhigh)
+    else:
+        kernel, D, ilow, ihigh = pieces
+    _, atd = adjoint(kernel, D, nt, ilow, ihigh)
+    return _lam_from_frac_value(lam_frac, float(np.max(np.abs(atd))), d)
+
+
 def _fista_core(
-    d, dt, rayP, q, flow, fhigh, lam, mu, maxiter, order, keep, seed, b0, trace
+    d, dt, rayP, q, flow, fhigh, lam, mu, maxiter, order, keep, seed, b0, trace,
+    lam_frac=None,
 ):
     d = np.asarray(d, dtype=float)
     nt, np_ = d.shape
@@ -447,6 +498,12 @@ def _fista_core(
             M[nfft - k] = np.conj(x)
         M[nfft // 2] = 0.0
         return M, np.fft.ifft(M, axis=0)[:nt].real
+
+    if lam_frac is not None:
+        lam = _lam_from_frac(
+            d, dt, rayP, q, flow, fhigh, lam_frac=lam_frac, order=order,
+            pieces=(kernel, D, ilow, ihigh),
+        )
 
     if b0 is None:
         if seed is None:
@@ -520,13 +577,14 @@ def fista(
     q,
     flow: float = 0.0,
     fhigh: float = 10.0,
-    lam: float = 0.8,
+    lam: float | None = None,
     mu: float = 50.0,
     maxiter: int = 30,
     *,
     order: int = 2,
     seed: int | None = None,
     b0=None,
+    lam_frac: float | None = None,
 ):
     """SRTFISTA: accelerated sparse Radon inversion (GJI 2023 Text S1).
 
@@ -546,9 +604,23 @@ def fista(
     defaults above (``lam=0.8``), multiplying the input by 1, 2, 5 and 10
     moves the nonzero share of the model from 0.05 to 0.12, 0.28 and 0.42;
     feed receiver functions in the units you intend to interpret.
+
+    ``lam`` defaults to 0.8 when it is omitted (``None``). Give ``lam_frac``
+    instead to set the penalty as a fraction of the data:
+    ``lam = lam_frac * max|A^T d|``, with ``A^T d`` the time-domain adjoint on
+    this call's own grid, band and FFT length. The model then scales with the
+    data. ``lam`` and ``lam_frac`` together are an error.
     """
+    if lam is None and lam_frac is None:
+        lam = 0.8
+    elif lam is not None and lam_frac is not None:
+        raise ValueError(
+            f"give either lam or lam_frac, not both (lam={lam!r}, "
+            f"lam_frac={lam_frac!r})"
+        )
     return _fista_core(
-        d, dt, rayP, q, flow, fhigh, lam, mu, maxiter, order, (), seed, b0, False
+        d, dt, rayP, q, flow, fhigh, lam, mu, maxiter, order, (), seed, b0,
+        False, lam_frac=lam_frac,
     )
 
 
@@ -562,7 +634,7 @@ def fista_trace(
     q,
     flow: float = 0.0,
     fhigh: float = 10.0,
-    lam: float = 0.8,
+    lam: float | None = None,
     mu: float = 50.0,
     maxiter: int = 30,
     *,
@@ -570,11 +642,22 @@ def fista_trace(
     order: int = 2,
     seed: int | None = None,
     b0=None,
+    lam_frac: float | None = None,
 ):
-    """Instrumented :func:`fista`; returns ``(m, FistaTrace)``."""
+    """Instrumented :func:`fista`; returns ``(m, FistaTrace)``.
+
+    ``lam`` and ``lam_frac`` behave as in :func:`fista`.
+    """
+    if lam is None and lam_frac is None:
+        lam = 0.8
+    elif lam is not None and lam_frac is not None:
+        raise ValueError(
+            f"give either lam or lam_frac, not both (lam={lam!r}, "
+            f"lam_frac={lam_frac!r})"
+        )
     return _fista_core(
         d, dt, rayP, q, flow, fhigh, lam, mu, maxiter, order,
-        tuple(int(k) for k in keep), seed, b0, True,
+        tuple(int(k) for k in keep), seed, b0, True, lam_frac=lam_frac,
     )
 
 

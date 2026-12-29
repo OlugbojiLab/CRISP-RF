@@ -54,3 +54,20 @@ def test_run_crust_option(tmp_path):
     record = json.loads(Path(tmp_path / "crust_params.json").read_text(encoding="utf-8"))
     assert record["figure"]["crust"]["target"] == 1
     assert record["figure"]["crust"]["H"] == [31.0, 34.0, 0.0]
+
+
+def test_run_lam_frac_json_config_reports_the_penalty(tmp_path, capsys):
+    cfg = {
+        "name": "kmbl_frac",
+        "output_dir": str(tmp_path),
+        "source": {"rf_file": str(EXAMPLES / "nb02_AU_KMBL_RF.mat")},
+        "params": {"filter_twin": None, "solver": "srtfista",
+                   "lam_frac": 0.05, "seed": 1},
+    }
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps(cfg), encoding="utf-8")
+    assert main(["run", str(path)]) == 0
+    capsys.readouterr()
+    record = json.loads(Path(tmp_path / "kmbl_frac_params.json").read_text(encoding="utf-8"))
+    assert record["filter"]["lam_frac"] == 0.05
+    assert record["filter"]["lam"] > 0.0

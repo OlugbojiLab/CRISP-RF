@@ -548,3 +548,161 @@ def test_run_filter_params_reach_filter_rf(tmp_path, monkeypatch):
             assert seen["t_window"] == value
         else:
             assert seen[key] == value, key
+
+
+# --- lam_frac: the penalty as a fraction of the data -----------------
+
+def _assert_same(got, want):
+    """Equal to rounding: two runs may differ in the last bits on some machines."""
+    np.testing.assert_allclose(got, want, rtol=0, atol=1e-10 * np.max(np.abs(want)))
+
+
+def _cn_ulm_kwargs():
+    p = dict(CN_ULM_GUIDE)
+    return dict(
+        solver=p["solver"], lam=p["lam"], qmin=p["qmin"], qmax=p["qmax"],
+        nq=p["nq"], fmin=p["fmin"], fmax=p["fmax"], mu=p["mu"],
+        maxiter=p["maxiter"], mask_band=tuple(p["mask_band"]),
+        mask_amplitude=p["mask_amplitude"],
+        mask_time_range=tuple(p["mask_time_range"]), order=p["order"],
+        rebuild_mode=p["rebuild_mode"], t_window=tuple(p["filter_twin"]),
+        detrend=p["detrend"], seed=p["seed"],
+    )
+
+
+def _cn_ulm_gather():
+    rf = sio.loadmat(CN_ULM_RF)
+    return rf["time"].ravel(), rf["radRF"].astype(float).T, rf["bin"][:, 1]
+
+
+def _cn_ulm_filter(**overrides):
+    t, d, rayp = _cn_ulm_gather()
+    kw = _cn_ulm_kwargs()
+    kw.update(overrides)
+    return filter_rf(d, t, rayp, model=CN_ULM_MODEL, **kw)
+
+
+def _peak_atd(d, dt, rayP, q, flow, fhigh, order=2):
+    from crisprf.radon import adjoint, parabolic_kernel
+    from crisprf.sparse import _band_edges, _nfft_for
+
+    d = np.asarray(d, dtype=float)
+    nt = d.shape[0]
+    nfft = _nfft_for(nt)
+    kernel = parabolic_kernel(rayP, q, nfft, dt, order)
+    D = np.fft.fft(d, nfft, axis=0)
+    ilow, ihigh = _band_edges(nfft, dt, flow, fhigh)
+    return float(np.max(np.abs(adjoint(kernel, D, nt, ilow, ihigh)[1])))
+
+
+def _cn_ulm_peak(d=None):
+    from crisprf.pipeline import _cut
+
+    t, rad, rayp = _cn_ulm_gather()
+    idx = _cut(t, (6.0, 35.0))
+    dc = rad if d is None else d
+    qs = np.linspace(-800.0, 800.0, 600)
+    return _peak_atd(dc[:, idx].T, float(t[idx][1] - t[idx][0]), rayp, qs,
+                     0.0, 10.0, 2)
+
+
+def test_cn_ulm_lam_frac_gives_the_documented_trough_and_replays_by_lam():
+    """0.8 on the CN.ULM gather is lam_frac 0.21479; the recorded lam replays it."""
+    peak = _cn_ulm_peak()
+    frac = 0.8 / peak
+    assert frac == pytest.approx(0.2147914814, rel=1e-8)
+
+    r = _cn_ulm_filter(lam=None, lam_frac=frac)
+    assert r.params["lam"] == pytest.approx(0.8, rel=1e-14)
+    assert r.params["lam_frac"] == frac
+    j = int(np.argmin(r.rebuilt.mean(axis=0)))
+    assert abs(r.t[j] - 16.27) <= 0.05, f"trough at {r.t[j]:.3f} s"
+
+    again = _cn_ulm_filter(lam=r.params["lam"])
+    _assert_same(again.model, r.model)
+    _assert_same(again.filtered_stack, r.filtered_stack)
+
+    t, d, rayp = _cn_ulm_gather()
+    scaled = d / np.max(np.abs(d))
+    kw = _cn_ulm_kwargs()
+    kw.update(lam=None, lam_frac=frac)
+    rs = filter_rf(scaled, t, rayp, model=CN_ULM_MODEL, **kw)
+    js = int(np.argmin(rs.rebuilt.mean(axis=0)))
+    assert abs(rs.t[js] - r.t[j]) < 1e-9, (rs.t[js], r.t[j])
+
+
+def test_filter_rf_lam_frac_overrides_a_preset_lam():
+    from dataclasses import replace
+
+    from crisprf.presets import get_preset
+
+    preset = replace(get_preset("jgr2024"), lam=1.0)
+    g = sio.loadmat(KMBL_RF)
+    t = g["time"].ravel()
+    d = g["radRF"].astype(float).T
+    rayp = g["bin"][:, 1]
+    qs = np.linspace(-800.0, 800.0, 200)
+    kw = dict(
+        model={"H": [31.0, 34.0, 0.0], "Vp": [6.4, 8.1, 8.0],
+               "Vs": [3.85, 4.5, 4.3], "target": 2},
+        preset=preset, qs=qs, mask_band=(-10.0, 300.0),
+        mask_amplitude="negative", mask_time_range=(6.0, 35.0),
+        t_window=None, detrend=False, seed=1,
+    )
+    frac = 0.05
+    r = filter_rf(d, t, rayp, lam_frac=frac, **kw)
+    peak = _peak_atd(d.T, float(t[1] - t[0]), rayp, qs, 0.0, 10.0, 2)
+    assert r.params["lam"] == pytest.approx(frac * peak, rel=1e-14)
+    assert r.params["lam"] != 1.0
+    assert r.params["lam_frac"] == frac
+    assert r.params["preset"] == "jgr2024"
+
+
+def test_filter_rf_lam_frac_refusals():
+    g = sio.loadmat(KMBL_RF)
+    t = g["time"].ravel()
+    d = g["radRF"].astype(float).T
+    rayp = g["bin"][:, 1]
+    common = dict(model={"H": [31.0, 34.0, 0.0], "Vp": [6.4, 8.1, 8.0],
+                         "Vs": [3.85, 4.5, 4.3], "target": 2},
+                  solver="srtis", t_window=None)
+    with pytest.raises(ValueError, match="lam_frac applies to SRTFISTA only"):
+        filter_rf(d, t, rayp, lam_frac=0.05, **common)
+    with pytest.raises(ValueError, match=r"lam=.*lam_frac"):
+        filter_rf(d, t, rayp, lam=0.8, lam_frac=0.05,
+                  **dict(common, solver="srtfista", seed=1))
+
+
+def test_run_lam_frac_works_reports_and_replays(tmp_path):
+    both = {
+        "name": "both",
+        "output_dir": str(tmp_path / "both"),
+        "source": {"rf_file": str(KMBL_RF)},
+        "params": {"filter_twin": None, "solver": "srtfista", "lam": 0.8,
+                   "lam_frac": 0.05, "seed": 1},
+    }
+    with pytest.raises(ValueError, match=r"lam=.*lam_frac"):
+        run(both)
+
+    base = {
+        "source": {"rf_file": str(KMBL_RF)},
+        "params": {"filter_twin": None, "solver": "srtfista",
+                   "lam_frac": 0.05, "seed": 1},
+    }
+    r1 = run(dict(base, name="frac", output_dir=str(tmp_path / "a")))
+    rec1 = json.loads(open(r1.params_path, encoding="utf-8").read())
+    lam = rec1["filter"]["lam"]
+    assert rec1["filter"]["lam_frac"] == 0.05
+    assert lam > 0.0
+
+    cfg2 = dict(base, name="lam", output_dir=str(tmp_path / "b"),
+                params={"filter_twin": None, "solver": "srtfista",
+                        "lam": lam, "seed": 1})
+    r2 = run(cfg2)
+    rec2 = json.loads(open(r2.params_path, encoding="utf-8").read())
+    assert rec2["filter"]["lam"] == lam
+    assert rec2["filter"]["lam_frac"] is None
+    z1 = np.load(r1.radon_path)
+    z2 = np.load(r2.radon_path)
+    _assert_same(z1["model"], z2["model"])
+    _assert_same(z1["filtered_stack"], z2["filtered_stack"])

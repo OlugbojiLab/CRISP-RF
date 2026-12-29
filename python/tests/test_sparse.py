@@ -231,3 +231,90 @@ def test_starting_model_matches_fista_trace_m0():
     m = starting_model(d, dt, p, qs, 0.0, 10.0, 50.0, 2)
     _, trace = fista_trace(d, dt, p, qs, 0.0, 10.0, 0.8, 50.0, 10, seed=1)
     assert relmax(m, trace.m0) < 1e-12
+
+
+# --- lam_frac: the penalty as a fraction of the data -----------------
+
+def _synth70_case():
+    g = load("synth70_fistaTrace_lam08.mat")
+    return g, (float(g["dt"].item()), g["rayP"].ravel(), g["q"].ravel(),
+               float(g["flow"].ravel()[0]), float(g["fhigh"].ravel()[0]),
+               float(g["mu"].ravel()[0]), int(g["maxiter"].ravel()[0]))
+
+
+def _peak_atd(d, dt, rayP, q, flow, fhigh, order=2):
+    """max|A^T d| from the public operators, on the solver's own grid."""
+    from crisprf.radon import adjoint, parabolic_kernel
+    from crisprf.sparse import _band_edges, _nfft_for
+
+    d = np.asarray(d, dtype=float)
+    nt = d.shape[0]
+    nfft = _nfft_for(nt)
+    kernel = parabolic_kernel(rayP, q, nfft, dt, order)
+    D = np.fft.fft(d, nfft, axis=0)
+    ilow, ihigh = _band_edges(nfft, dt, flow, fhigh)
+    return float(np.max(np.abs(adjoint(kernel, D, nt, ilow, ihigh)[1])))
+
+
+def test_fista_omitted_lam_is_08_and_positional_lam_works():
+    g, (dt, rayP, q, flow, fhigh, mu, maxiter) = _synth70_case()
+    default = fista(g["d"], dt, rayP, q, flow, fhigh, mu=mu, maxiter=maxiter, seed=1)
+    explicit = fista(g["d"], dt, rayP, q, flow, fhigh, 0.8, mu, maxiter, seed=1)
+    assert relmax(default, explicit) < 1e-10
+
+
+def test_fista_lam_frac_equals_lam_frac_times_peak():
+    """``lam_frac=f`` equals ``lam=f*max|A^T d|``."""
+    g, (dt, rayP, q, flow, fhigh, mu, maxiter) = _synth70_case()
+    frac = 0.05
+    peak = _peak_atd(g["d"], dt, rayP, q, flow, fhigh)
+    m_frac = fista(g["d"], dt, rayP, q, flow, fhigh, mu=mu, maxiter=maxiter,
+                   seed=1, lam_frac=frac)
+    m_lam = fista(g["d"], dt, rayP, q, flow, fhigh, frac * peak, mu, maxiter,
+                  seed=1)
+    assert relmax(m_frac, m_lam) < 1e-10
+
+
+def test_fista_lam_frac_scales_the_model_and_fixed_lam_does_not():
+    g, (dt, rayP, q, flow, fhigh, mu, maxiter) = _synth70_case()
+    d = g["d"]
+    frac = 0.05
+    base = fista(d, dt, rayP, q, flow, fhigh, mu=mu, maxiter=maxiter,
+                 seed=1, lam_frac=frac)
+    for scale in (0.1, 10.0):
+        got = fista(scale * d, dt, rayP, q, flow, fhigh, mu=mu, maxiter=maxiter,
+                    seed=1, lam_frac=frac)
+        assert relmax(got, scale * base) < 1e-10, scale
+        # A cell exactly at the threshold may flip with rounding.
+        assert np.mean((got != 0) != (base != 0)) < 1e-4, scale
+
+    fixed = fista(d, dt, rayP, q, flow, fhigh, 0.8, mu, maxiter, seed=1)
+    scaled = fista(0.1 * d, dt, rayP, q, flow, fhigh, 0.8, mu, maxiter, seed=1)
+    assert relmax(scaled, 0.1 * fixed) > 1e-3, "a fixed lam must not scale"
+    assert np.count_nonzero(scaled) != np.count_nonzero(fixed)
+
+
+def test_fista_lam_frac_errors():
+    import pytest
+
+    g, (dt, rayP, q, flow, fhigh, mu, maxiter) = _synth70_case()
+    d = g["d"]
+    with pytest.raises(ValueError, match=r"lam=.*lam_frac"):
+        fista(d, dt, rayP, q, flow, fhigh, 0.8, mu, maxiter, seed=1, lam_frac=0.05)
+    for bad in (0.0, -0.1, float("inf"), float("nan")):
+        with pytest.raises(ValueError, match="finite and > 0"):
+            fista(d, dt, rayP, q, flow, fhigh, mu=mu, maxiter=maxiter, seed=1,
+                  lam_frac=bad)
+    with pytest.raises(ValueError, match="all zero"):
+        fista(np.zeros_like(d), dt, rayP, q, flow, fhigh, mu=mu, maxiter=maxiter,
+              seed=1, lam_frac=0.05)
+
+
+def test_fista_trace_lam_frac_matches_fista():
+    g, (dt, rayP, q, flow, fhigh, mu, maxiter) = _synth70_case()
+    frac = 0.05
+    m = fista(g["d"], dt, rayP, q, flow, fhigh, mu=mu, maxiter=maxiter,
+              seed=1, lam_frac=frac)
+    mt, _ = fista_trace(g["d"], dt, rayP, q, flow, fhigh, mu=mu,
+                        maxiter=maxiter, seed=1, lam_frac=frac)
+    assert relmax(m, mt) < 1e-10

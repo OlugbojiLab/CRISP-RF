@@ -401,12 +401,14 @@ value; the parameter record written by the run names every value used.
 | `rebuild_mode` | `"as_run"` | none | `as_run` reproduces the old inverse-FFT indexing; `corrected` is the function default for new work |
 | `filter_twin` | (0.0, 20.0) | s | inversion time window |
 
-Six values are not in `DEFAULTS`: `lam` (the SRTFISTA penalty, required when
-`solver` is `srtfista`), `decon_window` (the extended-time taper window, s),
+Seven values are not in `DEFAULTS`: `lam` (the SRTFISTA penalty, required when
+`solver` is `srtfista`), `lam_frac` (the penalty as a fraction of the data,
+`lam = lam_frac * max|A^T d|`; off by default, overrides a preset's `lam` and
+cannot be given with `lam`), `decon_window` (the extended-time taper window, s),
 `decon_method` (an alias for `decon`), `filter_solver` (an alias for
 `solver`), `detrend` (detrend each receiver function before the inversion,
 default true) and `seed` (the SRTFISTA power-iteration seed, required by
-SRTFISTA). The top-level keys are `source` (one of `sac_dir`, `gather_file`,
+SRTFISTA). `lam_frac` with SRTIS is an error. The top-level keys are `source` (one of `sac_dir`, `gather_file`,
 `rf_file` or `public`), `params` (the table above), `crust` (the model for the
 predicted-phase lines only), `output_dir`, `name` and an optional `preset`.
 `public` takes `network`, `station`, `starttime`, `endtime` and `cache_dir`,
@@ -453,6 +455,19 @@ $$\lambda_{\text{new}} = \lambda_{\text{old}} \,
 Scaling also changes the ratio of the trough to the Moho, so do not compare
 amplitudes between differently scaled gathers.
 
+The option `lam_frac` does this for you. Give it instead of `lam`, and the
+penalty becomes `lam_frac` times $\max|A^T d|$ of your own gather. It is off by
+default. To convert a penalty that works, divide it by $\max|A^T d|$. For the
+CN.ULM gather of section 5, `lam` 0.8 is `lam_frac` 0.8 / 3.72 = 0.215:
+
+```python
+filter_rf(d, t, p, solver="srtfista", lam_frac=0.215, seed=1, ...)
+```
+
+The value belongs to that gather; choose your own as in section 7.2. `lam_frac`
+corrects the overall scale only. Scaling events or bins one by one also changes
+their relative weight, and no penalty can undo that.
+
 **Limits.** These tests use one station, one synthetic crust and 20 synthetic
 draws, so small differences would be missed. Repeat the resampling test at your
 own station before you interpret a weak arrival.
@@ -477,6 +492,9 @@ The penalty controls how much of the model survives. A large penalty removes
 multiples and noise but can also remove a weak conversion. A small penalty
 keeps more energy, including the red multiple streak that the mask is meant to
 reject.
+
+For data you have rescaled, give the penalty as a fraction of the data with
+`lam_frac` (section 6.3) instead of rescaling `lam` by hand.
 
 Choose the penalty by a measurement, not by appearance. For the noisy Figure 4
 the choice was made by scanning six penalties with ten noise seeds and
