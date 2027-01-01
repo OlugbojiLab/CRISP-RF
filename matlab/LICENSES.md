@@ -12,11 +12,11 @@ licence statement, says so. Full licence texts: GPL-3.0
 | `jlab/frac.m` | jLab (J.M. Lilly) | MIT (jLab v1.7.3) | Lilly, J.M., jLab | leaf helper of `sleptap` |
 | `jlab/squared.m` | jLab (J.M. Lilly) | MIT (jLab v1.7.3) | Lilly, J.M., jLab | leaf helper of `sleptap` |
 | `sacchi/radon3d_forward.m` | SAIG, M.D. Sacchi | GPL-3.0 or later (header) | Hampson (1986), J. CSEG 22, 44–55; Sacchi, SeismicLab | forward Radon operator used by SRTIS |
-| `sacchi/radon3d_forward_adjoint.m` | SAIG, M.D. Sacchi | none stated in the file; same SAIG code family as `radon3d_forward.m`, treated as GPL-3.0 or later | Hampson (1986); Sacchi, SeismicLab | adjoint operator used by SRTFISTA |
+| `sacchi/radon3d_forward_adjoint.m` | probably SAIG, M.D. Sacchi (SeismicLab) | none stated in the file; same code family as `radon3d_forward.m`, treated as GPL-3.0 or later | Hampson (1986); Sacchi, SeismicLab | adjoint operator used by SRTFISTA |
 | `sacchi/forward_radon_freq_umd.m` | SAIG, M.D. Sacchi | GPL-3.0 or later (header) | Hampson (1986); Sacchi, SeismicLab | older forward used by the Fig. 3 example and the forward golden |
 | `sacchi/seismic.m` | SAIG, M.D. Sacchi | GPL-3.0 or later (header) | Sacchi, SeismicLab | blue-white-red colour map in Radon plots |
-| `other/Matlab_TauP.m` | wrapper around TauP | none stated in the file; TauP is LGPL-3.0 | Crotwell, Owens & Ritsema (1999), TauP | event/phase matching in preprocessing |
-| `other/irisFetch.m` | IRIS DMC | none stated in the file | IRIS DMC irisFetch | SAC/station download (Java class) |
+| `other/Matlab_TauP.m` | wrapper around TauP, obtained with the IRIS (EarthScope) MATLAB tools | none stated in the file; TauP is LGPL-3.0 | Crotwell, Owens & Ritsema (1999), TauP | event/phase matching in preprocessing |
+| `other/irisFetch.m` | IRIS DMC, now EarthScope (C. Reyes, R. Karstens) | LGPL-3.0 or later (header) | IRIS DMC irisFetch | SAC/station download (Java class) |
 
 ## Replaced, not shipped
 

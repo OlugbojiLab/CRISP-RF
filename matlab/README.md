@@ -169,8 +169,8 @@ and taper they build are part of `crisprf_tshift`.
 - `workflow/a2_visualizeData.m` needs jLab `mspec` for its Z-R coherence panel.
   `mspec` is not shipped (its closure is about 15 jLab plotting files); the
   panel is skipped with a warning when `mspec` is absent.
-- `third_party/other/Matlab_TauP.m` calls four TauP helpers that are not
-  shipped, and `irisFetch.m` is a Java class that needs the IRIS Java library.
+- `third_party/other/Matlab_TauP.m` needs the TauP Java library, and
+  `irisFetch.m` needs the IRIS Java library. Neither library is shipped.
   The Python port uses `obspy.taup` and ObsPy FDSN instead.
 
 ## Licence
