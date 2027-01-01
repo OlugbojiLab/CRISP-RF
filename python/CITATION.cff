@@ -1,0 +1,146 @@
+cff-version: 1.2.0
+message: "If you use CRISP-RF, please cite the GJI 2024 method paper and this software."
+title: "crisp-rf: CRISP-RF in Python"
+type: software
+version: 0.1.0rc1
+doi: "10.5281/zenodo.7996504"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.7996504"
+    description: "All versions of the CRISP-RF software archive at Zenodo"
+license: MIT
+repository-code: "https://github.com/OlugbojiLab/CRISP-RF"
+url: "https://github.com/OlugbojiLab/CRISP-RF"
+abstract: >-
+  CRISP-RF (Clean Receiver-function Imaging using SParse Radon Filters) removes
+  crustal multiples and noise from Ps receiver functions with a sparse Radon
+  transform and a diagonal mask. The repository holds a Python package (MIT) and
+  the MATLAB reference code it is tested against (GPL-3.0-or-later).
+keywords:
+  - seismology
+  - receiver functions
+  - Radon transform
+  - sparse inversion
+  - upper mantle
+authors:
+  - family-names: Olugboji
+    given-names: Tolulope
+    orcid: "https://orcid.org/0000-0002-2621-2752"
+  - family-names: Zhang
+    given-names: Ziqi
+    orcid: "https://orcid.org/0000-0003-3303-2597"
+  - family-names: Carr
+    given-names: "Steve A. B."
+    orcid: "https://orcid.org/0009-0001-8977-7179"
+  - family-names: Swar
+    given-names: "Sayan K."
+    orcid: "https://orcid.org/0009-0007-8314-055X"
+  - family-names: Wang
+    given-names: Meng
+  - family-names: Legre
+    given-names: Jean-Joel
+    orcid: "https://orcid.org/0000-0002-0636-8223"
+preferred-citation:
+  type: article
+  title: "On the detection of upper mantle discontinuities with radon-transformed receiver functions (CRISP-RF)"
+  authors:
+    - family-names: Olugboji
+      given-names: Tolulope
+      orcid: "https://orcid.org/0000-0002-2621-2752"
+    - family-names: Zhang
+      given-names: Ziqi
+      orcid: "https://orcid.org/0000-0003-3303-2597"
+    - family-names: Carr
+      given-names: Steve
+    - family-names: Ekmekci
+      given-names: Canberk
+    - family-names: Cetin
+      given-names: Mujdat
+  journal: "Geophysical Journal International"
+  volume: 236
+  issue: 2
+  start: 748
+  end: 763
+  year: 2024
+  doi: "10.1093/gji/ggad447"
+references:
+  - type: article
+    title: "On the detection of upper mantle discontinuities with radon-transformed receiver functions (CRISP-RF)"
+    authors:
+      - family-names: Olugboji
+        given-names: Tolulope
+      - family-names: Zhang
+        given-names: Ziqi
+      - family-names: Carr
+        given-names: Steve
+      - family-names: Ekmekci
+        given-names: Canberk
+      - family-names: Cetin
+        given-names: Mujdat
+    journal: "Geophysical Journal International"
+    volume: 236
+    issue: 2
+    start: 748
+    end: 763
+    year: 2024
+    doi: "10.1093/gji/ggad447"
+  - type: article
+    title: "Crustal Imaging with Noisy Teleseismic Receiver Functions Using Sparse Radon Transforms"
+    authors:
+      - family-names: Zhang
+        given-names: Ziqi
+      - family-names: Olugboji
+        given-names: Tolulope
+    journal: "Bulletin of the Seismological Society of America"
+    year: 2024
+    doi: "10.1785/0120230254"
+  - type: article
+    title: "A Taxonomy of Upper-Mantle Stratification in the US"
+    authors:
+      - family-names: Carr
+        given-names: "Steve A. B."
+      - family-names: Olugboji
+        given-names: Tolulope
+    journal: "Journal of Geophysical Research: Solid Earth"
+    year: 2024
+    doi: "10.1029/2024JB028781"
+  - type: article
+    title: "The Origins of Africa's Upper Mantle Discontinuities"
+    authors:
+      - family-names: Legre
+        given-names: Jean-Joel
+      - family-names: Olugboji
+        given-names: Tolulope
+    journal: "Geochemistry, Geophysics, Geosystems"
+    year: 2025
+    doi: "10.1029/2025GC012315"
+  - type: article
+    title: "High-resolution mapping of North America suggests numerous low-velocity zones above and below the mantle transition zone"
+    authors:
+      - family-names: Carr
+        given-names: "Steve A. B."
+      - family-names: Olugboji
+        given-names: Tolulope
+      - family-names: Park
+        given-names: Jeffrey
+      - family-names: Karato
+        given-names: Shun-ichiro
+    journal: "Tectonophysics"
+    year: 2025
+    doi: "10.1016/j.tecto.2025.230775"
+  - type: article
+    title: "The Mosaic Architecture of Continental Lithosphere"
+    authors:
+      - family-names: Olugboji
+        given-names: Tolulope
+      - family-names: Legre
+        given-names: Jean-Joel
+      - family-names: Carr
+        given-names: "Steve A. B."
+      - family-names: Sudholz
+        given-names: "Zachary J."
+      - family-names: Waszek
+        given-names: Lauren
+    journal: "Nature Communications"
+    status: submitted
+    notes: "In review at Nature Communications"

@@ -1,0 +1,74 @@
+name: docker
+
+on:
+  push:
+    branches: [v0.1-candidate, main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-amd64:
+    name: build and test (amd64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build the image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: crisprf-v01-test:ci
+          cache-from: type=gha,scope=amd64
+          cache-to: type=gha,mode=max,scope=amd64
+
+      - name: Show the versions inside the image
+        run: |
+          docker run --rm --network none crisprf-v01-test:ci \
+            python -c "import sys, numpy, scipy, crisprf; print(sys.version); print('numpy', numpy.__version__); print('scipy', scipy.__version__); print('crisprf', crisprf.__version__)"
+
+      - name: Run the tests inside the image
+        run: |
+          docker run --rm --network none crisprf-v01-test:ci \
+            python -m pytest -q -p no:cacheprovider /opt/crisprf/tests
+
+      - name: Execute the example notebooks inside the image
+        run: |
+          mkdir -p "$RUNNER_TEMP/executed"
+          chmod 777 "$RUNNER_TEMP/executed"
+          docker run --rm --network none \
+            -v "$RUNNER_TEMP/executed:/executed" \
+            crisprf-v01-test:ci \
+            bash -c 'cd /opt/crisprf/examples && for nb in \
+              00_gji_figures_3_4.ipynb \
+              01_synthetic_70km_thin_crust.ipynb \
+              02_srtis_step_by_step_KMBL.ipynb \
+              03_shallow_real_KOM_PSA00_SRDT.ipynb \
+              06_waveforms_to_receiver_function.ipynb \
+              07_srtis_vs_srtfista.ipynb \
+              08_cn_ulm_waveforms_to_filtered_rf.ipynb; do \
+              jupyter nbconvert --to notebook --execute "$nb" --output-dir /executed; \
+            done'
+
+  build-arm64:
+    name: build (arm64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-qemu-action@v3
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build the image for arm64
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/arm64
+          push: false
+          cache-from: type=gha,scope=arm64
+          cache-to: type=gha,mode=max,scope=arm64

@@ -1,0 +1,85 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "crisp-rf"
+dynamic = ["version"]
+description = "CRISP-RF: sparse Radon filtering of Ps receiver functions (Python port of the MATLAB reference)"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+    { name = "Olugboji Lab, University of Rochester" },
+]
+maintainers = [
+    { name = "Tolulope Olugboji" },
+]
+keywords = [
+    "seismology",
+    "receiver functions",
+    "radon transform",
+    "sparse inversion",
+    "upper mantle",
+]
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+dependencies = [
+    "numpy>=1.23",
+    "scipy>=1.9",
+    # NumPy 2.3.2 is the first release with Python 3.14 support (release
+    # notes: "This release supports Python versions 3.11-3.14"); earlier
+    # NumPy builds reuse large arrays taken as temporaries and return wrong
+    # results on 3.14. SciPy 1.16.1 is the first with 3.14 support.
+    "numpy>=2.3.2; python_version >= '3.14'",
+    "scipy>=1.16.1; python_version >= '3.14'",
+]
+
+[project.optional-dependencies]
+fetch = ["obspy>=1.5"]  # 1.4.1 fails with NumPy 2
+yaml = ["PyYAML>=6"]
+io = ["h5py>=3.8"]
+plot = ["matplotlib>=3.5"]
+examples = ["matplotlib>=3.5", "jupyter"]
+test = ["pytest>=7", "h5py>=3.8", "PyYAML>=6", "obspy>=1.5"]
+dev = ["pytest>=7", "ruff>=0.5", "build>=1.0", "twine>=4.0"]
+
+[project.scripts]
+crisprf = "crisprf.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/OlugbojiLab/CRISP-RF"
+Repository = "https://github.com/OlugbojiLab/CRISP-RF"
+Issues = "https://github.com/OlugbojiLab/CRISP-RF/issues"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.dynamic]
+version = { attr = "crisprf._version.__version__" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+extend-exclude = ["build", "dist"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+"*.ipynb" = ["E402", "E501", "I001", "UP031", "B905", "B007"]

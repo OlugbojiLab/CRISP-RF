@@ -1,0 +1,14 @@
+# Python build and test artefacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+# Notebook figures written next to the notebooks
+examples/out/
+.mplcache/
+examples/crisprf_out/

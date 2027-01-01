@@ -1,0 +1,73 @@
+{
+  "title": "CRISP-RF: Clean Receiver-function Imaging using SParse Radon Filters",
+  "upload_type": "software",
+  "version": "0.1.0rc1",
+  "description": "<p>CRISP-RF removes crustal multiples and noise from Ps receiver functions with a sparse Radon transform and a diagonal mask. This archive holds a Python package (MIT), the MATLAB reference code it is tested against (GPL-3.0-or-later), example notebooks and their data.</p>",
+  "creators": [
+    {
+      "name": "Olugboji, Tolulope",
+      "orcid": "0000-0002-2621-2752",
+      "affiliation": "University of Rochester"
+    },
+    {
+      "name": "Zhang, Ziqi",
+      "orcid": "0000-0003-3303-2597"
+    },
+    {
+      "name": "Carr, Steve A. B.",
+      "orcid": "0009-0001-8977-7179"
+    },
+    {
+      "name": "Swar, Sayan K.",
+      "orcid": "0009-0007-8314-055X"
+    },
+    {
+      "name": "Wang, Meng"
+    },
+    {
+      "name": "Legre, Jean-Joel",
+      "orcid": "0000-0002-0636-8223"
+    }
+  ],
+  "access_right": "open",
+  "license": "GPL-3.0-or-later",
+  "keywords": [
+    "seismology",
+    "receiver functions",
+    "Radon transform",
+    "sparse inversion",
+    "upper mantle"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "10.1093/gji/ggad447",
+      "relation": "isSupplementTo",
+      "resource_type": "publication-article"
+    },
+    {
+      "identifier": "10.1785/0120230254",
+      "relation": "isReferencedBy",
+      "resource_type": "publication-article"
+    },
+    {
+      "identifier": "10.1029/2024JB028781",
+      "relation": "isReferencedBy",
+      "resource_type": "publication-article"
+    },
+    {
+      "identifier": "10.1029/2025GC012315",
+      "relation": "isReferencedBy",
+      "resource_type": "publication-article"
+    },
+    {
+      "identifier": "10.1016/j.tecto.2025.230775",
+      "relation": "isReferencedBy",
+      "resource_type": "publication-article"
+    }
+  ],
+  "references": [
+    "Olugboji, T., Zhang, Z., Carr, S., Ekmekci, C. & Cetin, M. (2024). On the detection of upper mantle discontinuities with radon-transformed receiver functions (CRISP-RF). Geophysical Journal International 236(2), 748-763. https://doi.org/10.1093/gji/ggad447",
+    "Olugboji, T., Legre, J.-J., Carr, S. A. B., Sudholz, Z. J. & Waszek, L. The Mosaic Architecture of Continental Lithosphere. In review at Nature Communications."
+  ],
+  "notes": "Two licences: python/ is MIT (python/LICENSE); matlab/ is GPL-3.0-or-later (matlab/LICENSE), with third-party files under their own terms (matlab/LICENSES.md)."
+}
