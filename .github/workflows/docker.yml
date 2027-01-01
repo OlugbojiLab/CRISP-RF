@@ -48,6 +48,8 @@ jobs:
               01_synthetic_70km_thin_crust.ipynb \
               02_srtis_step_by_step_KMBL.ipynb \
               03_shallow_real_KOM_PSA00_SRDT.ipynb \
+              04_mask_robustness.ipynb \
+              05_crustal_multiples_and_the_mask.ipynb \
               06_waveforms_to_receiver_function.ipynb \
               07_srtis_vs_srtfista.ipynb \
               08_cn_ulm_waveforms_to_filtered_rf.ipynb; do \

@@ -12,6 +12,8 @@ MATLAB scripts in `matlab/examples/` read the same files.
 | `kom_mosaic_gather.mat` | MY.KOM, the binned gather of the Mosaic study, 1 to 35 s | notebook 03 |
 | `psa00_mosaic_gather.mat` | AU.PSA00, as above | notebook 03 |
 | `srdt_mosaic_gather.mat` | TM.SRDT, as above | notebook 03 |
+| `mosaic_stations.csv` | the 676 stations of the Mosaic study: position, discontinuity depths (km), category and shear-velocity anomaly (%) in two tomographic models | notebooks 04 and 05 |
+| `mosaic_station_crust.npz` | the CRUST1.0 layers below these stations, written by `make_station_crust.py` | notebooks 04 and 05 |
 | `waveforms_demo.npz` | four raw three-component records of CN.GGN | notebook 06 |
 | `solver_seeds.csv` | both solvers on ten noise draws, written by `solver_seeds.py` | notebook 07 |
 | `cn_ulm_raw.npz` | ten of the 249 public records of CN.ULM | notebook 08 |
@@ -31,6 +33,12 @@ MATLAB scripts in `matlab/examples/` read the same files.
   functions (`<station>_raw_rf.mat`; sha256 `22593887...` for MY.KOM,
   `9ceafa98...` for AU.PSA00, `e1c2fec2...` for TM.SRDT) to 1 to 35 s. Nothing
   else was changed. The study inverts 6 to 35 s.
+- **The 676 stations.** Nine columns of the public tables `Data_Global_R1Meta.csv`
+  and `Data_Global_R1Prop.csv` in
+  [GlobalUMDTax](https://github.com/OlugbojiLab/GlobalUMDTax).
+- **The crust below them.** CRUST1.0 (Laske, Masters, Ma and Pasyanos, 2013,
+  *Geophys. Res. Abstracts* 15, EGU2013-2658), cut with
+  `scripts/make_station_crust.py`.
 - **AU.KMBL.** Made with `MTCRF`, P = 2.5, K = 2, a 2 Hz low-pass and bins 8
   degrees wide, for GJI 2023.
 - **CN.ULM.** Made only from public records by `scripts/fetch_cn_ulm.py`. It is

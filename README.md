@@ -27,7 +27,7 @@ model. Positive amplitudes are blue.*
 |---|---|
 | `python/` | the `crisp-rf` package (MIT): Radon operators, the SRTIS and SRTFISTA solvers, the diagonal mask, moveout correction and stacking, multitaper deconvolution, waveform preprocessing, FDSN download, distance bins, plotting and per-paper presets. The core functions are tested against the MATLAB reference. |
 | `matlab/` | the MATLAB reference implementation (lab code GPL-3.0-or-later): functions, the station workflow, the paper figure script, the third-party files each example needs, and regression tests against stored goldens. |
-| `python/examples/` | seven notebooks, from a synthetic with a known answer to raw waveforms, and a rebuild of the published Figures 3, 4 and S7. |
+| `python/examples/` | nine notebooks, from a synthetic with a known answer to raw waveforms, and a rebuild of the published Figures 3, 4 and S7. |
 | `python/docs/gji2023_figures_3_and_4.pdf` | a printable copy of the three rebuilt figures. |
 | `docs/CRISP-RF_user_guide.pdf` | the user guide: the method, a worked example, how to choose the mask and solver settings, how to read the figures, checks and limits, frequently asked questions, function reference and troubleshooting. |
 | `docs/guide/` | the LaTeX source of the user guide and its build script. |
@@ -95,6 +95,8 @@ that, pick by task.
 | start from raw three-component waveforms and make receiver functions | [`06_waveforms_to_receiver_function.ipynb`](python/examples/06_waveforms_to_receiver_function.ipynb) |
 | compare SRTIS with SRTFISTA on one real station, step by step | [`02_srtis_step_by_step_KMBL.ipynb`](python/examples/02_srtis_step_by_step_KMBL.ipynb) |
 | follow a negative arrival near 70 km at three real stations | [`03_shallow_real_KOM_PSA00_SRDT.ipynb`](python/examples/03_shallow_real_KOM_PSA00_SRDT.ipynb) |
+| check whether the mask fits the crust and mantle of 676 real stations | [`04_mask_robustness.ipynb`](python/examples/04_mask_robustness.ipynb) |
+| check whether crustal multiples reach the mask at the same stations | [`05_crustal_multiples_and_the_mask.ipynb`](python/examples/05_crustal_multiples_and_the_mask.ipynb) |
 | see which solver to trust on noisy data, and why | [`07_srtis_vs_srtfista.ipynb`](python/examples/07_srtis_vs_srtfista.ipynb) |
 | take one station from public records to a filtered receiver function | [`08_cn_ulm_waveforms_to_filtered_rf.ipynb`](python/examples/08_cn_ulm_waveforms_to_filtered_rf.ipynb) |
 
@@ -178,7 +180,7 @@ licences (`matlab/LICENSES.md`).
 
 - <sub>**Synthetics with known answers.** The short example above returns its trough at 7.83 s, the exact Ps time. Notebook 01's full chain, on a 600-cell curvature grid, places it at 7.70 s, 0.13 s early; its null model stays empty.</sub>
 - <sub>**MATLAB outputs.** The core Radon, mask, solver, migration and deconvolution functions have stored MATLAB R2022a goldens in `python/tests/data`, and `python/tests` compares the Python output with them. `matlab/tests/run_tests.m` runs the same cases in MATLAB and prints the maximum relative error. The tolerances are `1e-10` for the exact linear operators, `1e-6` for FFT-based and iterative steps and `3e-3` for the resampler.</sub>
-- <sub>**The example notebooks.** Notebooks 00-03 and 06-08 run from top to bottom on the bundled data.</sub>
+- <sub>**The example notebooks.** Notebooks 00-08 run from top to bottom on the bundled data.</sub>
 - <sub>**Real stations.** Notebooks 02 and 03 reproduce Supplementary Figures 13 and 14 of the Mosaic study at AU.KMBL, MY.KOM, AU.PSA00 and TM.SRDT, for example 7.35, 7.28 and 7.31 s at the last three. They stop if a value is out of range.</sub>
 - <sub>**The published single-station figures of the other papers were not reproduced**, because their exact inputs or scripts were not available. Their saved products do not carry the axes or mask settings the figures used.</sub>
 
