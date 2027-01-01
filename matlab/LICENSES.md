@@ -1,6 +1,6 @@
 # Third-party licences in the MATLAB tree
 
-One row per third-party file shipped under `third_party/` (15 files, plus the jLab licence file). The file header is
+One row per third-party file shipped under `third_party/` (10 files, plus the jLab licence file). The file header is
 authoritative; this table records what the header says and, for files with no
 licence statement, says so. Full licence texts: GPL-3.0
 <https://www.gnu.org/licenses/gpl-3.0.txt>.

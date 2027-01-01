@@ -1,7 +1,7 @@
 # MATLAB to Python: every file and its status
 
-Read 2026-12-28, updated 2027-01-01, against `matlab/functions` (56 files), `matlab/workflow`
-(7 files) and `matlab/third_party` (20 files, 83 in total). A row is
+Read 2026-12-28, updated 2027-01-01, against `matlab/functions` (61 files), `matlab/workflow`
+(7 files) and `matlab/third_party` (15 files, 83 in total). A row is
 **covered** only when a named test in `python/tests/` runs the Python code on
 MATLAB-derived numbers, or on a documented known answer. "Replaced" means the
 MATLAB dependency is not translated; a public or standard library routine does
@@ -10,7 +10,7 @@ the same job. "Not ported" carries the reason.
 Tests are named `tests/<file>::<test>`; a bracketed name is a parametrised
 case. All tests are offline unless marked `network`.
 
-## 1. `matlab/functions` (56 files)
+## 1. `matlab/functions` (61 files)
 
 | MATLAB file | What it does | Python equivalent | Covering test | Status |
 |---|---|---|---|---|
@@ -100,7 +100,7 @@ with the same check against the Mosaic study.
 | `b3_runCRISPRF.m` | cut, detrend, SRTIS, mask, rebuild, stack | `pipeline.filter_rf` | `test_pipeline.py::test_filter_rf_kmbl_matches_notebook02` | covered |
 | `runEntireWrkflow.m` | a0 to b3 without download or plots | `pipeline.run`, `crisprf run config.yaml` | `test_pipeline.py::test_run_from_config_repository_data` | covered |
 
-## 3. `matlab/third_party` (20 files)
+## 3. `matlab/third_party` (15 files)
 
 | MATLAB file | What it does | Python equivalent | Covering test | Status |
 |---|---|---|---|---|
