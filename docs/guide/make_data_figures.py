@@ -164,28 +164,44 @@ def cn_ulm():
 
     out = forward_radon_freq(kept, dt, p, GRID, 2, 0, 10, mode=par["rebuild_mode"]).T
     s = out.mean(0)
+    args = (p, *ref, par["target"])
+    raw_pws = mig_pws(d, d, t, *args)[0]
+    # Zeros before 6 s keep arrivals that the moveout correction shifts to earlier times.
+    padded = np.zeros(d.shape)
+    padded[:, k] = out
+    pws = mig_pws(d, padded, t, *args)[0]
     fig, (ax, low) = plt.subplots(
         2,
         1,
-        figsize=(6.5, 4.4),
-        sharex=True,
-        height_ratios=[3.6, 1],
+        figsize=(6.5, 5.0),
+        height_ratios=[3.2, 1.3],
         constrained_layout=True,
     )
     gather(ax, tt, dist, out, -s.min(), gain=1.3)
     phase_lines(ax, crust, 1, p, dist, 25)
     ax.texts[0].remove()
     ax.lines[-3].remove()
-    ax.set_ylabel("Epicentral distance (°)")
+    ax.set(ylabel="Epicentral distance (°)", xlim=(1, 25), xlabel="Time after P (s)")
     title(ax, "(a)")
-    low.plot(t, 100 * d.mean(0) / moho, color="0.55", lw=0.9, label="input")
-    stack(low, tt, 100 * s / moho, 1, clip=1)
-    low.set_ylim(-22, 32)
-    low.set_ylabel("% of Moho Ps")
-    low.legend(frameon=False, fontsize=7, loc="upper left")
-    low.set(xlim=(1, 25), xlabel="Time after P (s)")
+    near = (t > 2) & (t < 25)
+    for time, trace, base, name in (
+        (t, raw_pws / np.abs(raw_pws[near]).max(), 1.5, "Input"),
+        (t, pws / np.abs(pws).max(), 0, "Filtered"),
+    ):
+        low.fill_between(time, base, base + np.maximum(trace, 0), color=BLUE, lw=0)
+        low.fill_between(time, base, base + np.minimum(trace, 0), color=RED, lw=0)
+        low.plot(time, base + trace, color="k", lw=0.6)
+        low.text(24.8, base + 0.18, name, ha="right", fontsize=8)
+    low.set(
+        xlim=(1, 25),
+        ylim=(-1.15, 2.7),
+        yticks=[],
+        xlabel=r"Intercept time $\tau$ (s)",
+        ylabel="Normalized stack",
+    )
     title(low, "(b)")
     fig.savefig(HERE / "ulm_filtered.pdf", dpi=450)
+    print(f"CN.ULM phase-weighted trough {t[pws.argmin()]:.2f} s")
     print(
         f"CN.ULM trough {tt[s.argmin()]:.2f} s, {-100 * s.min() / moho:.1f}%, q {GRID[j]:.0f}"
     )
@@ -236,6 +252,8 @@ def stations():
             (7.33, 0.0),
         ),
     )
+    # The study inverts MY.KOM from 6 s. The model shown starts earlier to include the Moho Ps.
+    shown = {"MY.KOM": 2}
     fig = plt.figure(figsize=(6.5, 5.6), constrained_layout=True)
     grid = fig.add_gridspec(4, 3, height_ratios=[3, 1, 3, 1])
     for row, (
@@ -260,6 +278,7 @@ def stations():
         s_in = mig_pws(d, d, t, p)[0] if migrated else d.mean(0)
         s = mig_pws(d, out, tt, p)[0] if migrated else out.mean(0)
         w = (tt > win[0]) & (tt < win[1])
+        print(f"{name} trough {tt[w][s[w].argmin()]:.3f} s, published {tau0} s")
         label = "abcdef"[3 * row : 3 * row + 3]
         for col, (time, data, line_stack, text) in enumerate(
             ((t, d, s_in, "input"), (tt, out, s, "filtered"))
@@ -296,6 +315,12 @@ def stations():
                 ax.set_ylabel(r"$p$ (10$^{-3}$ s/km)")
                 low.set_ylabel("Stack")
         ax = fig.add_subplot(grid[2 * row : 2 * row + 2, 1])
+        if name in shown:
+            tt, m, q_ref = (
+                station(path, lam, model, target, args, shown[name], line)[i]
+                for i in (3, 4, 5)
+            )
+            ax.axvline(start, color="0.3", lw=1, ls=":")
         radon(ax, tt, m)
         lo, hi = args.get("band", (-50, 50))
         band(ax, tt, q_ref, lo, hi)
@@ -304,7 +329,6 @@ def stations():
         if migrated:
             ax.plot(tau0, q0, "o", mfc="w", mec=RED, mew=1.4, ms=6)
         title(ax, f"({label[1]}) Radon model")
-        print(f"{name} trough {tt[w][s[w].argmin()]:.3f} s, published {tau0} s")
     fig.savefig(HERE / "stations.pdf", dpi=450)
 
 
