@@ -1,0 +1,444 @@
+% CRISP-RF user guide. Build: bash docs/guide/build.sh
+\documentclass[11pt]{article}
+\usepackage{crisprf_guide}
+\hypersetup{pdftitle={CRISP-RF user guide},pdfauthor={Olugboji Lab, University of Rochester}}
+\begin{document}
+\guidetitle{CRISP-RF user guide}{Clean Receiver-function Imaging using SParse Radon Filters\\[3pt]{\small Olugboji Lab, University of Rochester \quad version 0.1}}
+
+\begin{keybox}{In one page}
+Crustal multiples overprint P-to-S (Ps) conversions from upper-mantle discontinuities in P receiver functions. The two can share an arrival time, but their moveout with ray parameter has opposite sign. CRISP-RF maps the receiver functions to the intercept time--curvature domain with a sparse Radon transform, applies a masking filter that passes the moveout of direct conversions, and transforms the result back to time and ray parameter.
+\end{keybox}
+
+The arrival time of each phase is approximated by a parabola in ray parameter $p$,
+\begin{equation}\label{e:moveout}
+t(p) = \tau + q\,p^2 ,
+\end{equation}
+where $\tau$ is the intercept time (the arrival time at zero ray parameter) and $q$ is the curvature, which measures the moveout. Direct Ps conversions have $q>0$ and crustal multiples have $q<0$.
+
+\begin{figure}[h!]\centering
+\includegraphics[width=0.86\textwidth]{overview.pdf}
+\caption{The noisy synthetic of Figure 4 of the method paper, filtered with SRTFISTA at $\lambda=0.8$. (a) Input receiver functions, every third trace, and their stack. (b) Sparse Radon model. Dashed lines are the limits of the masking filter. (c) Filtered receiver functions and their stack. Blue is positive and red is negative. Each of (a) and (c) has one amplitude scale, set by the Moho Ps of its stack. The negative arrival near 13 s in (a) is the sum of the Ps from 120 km and a crustal multiple.}\label{f:one}
+\end{figure}
+
+{\small\begin{tabularx}{\textwidth}{@{}YY@{}}
+\toprule \textbf{Input} & \textbf{Output}\\ \midrule
+P receiver functions of one station over a range of epicentral distance, or three-component seismograms & Filtered receiver functions, their stack, and a record of every parameter\\ \addlinespace
+A one-dimensional velocity model of the crust and upper mantle & The predicted moveout of the target conversion and its masking filter\\ \bottomrule
+\end{tabularx}}
+
+\vspace{5pt}
+\noindent\begin{startbox}{Section 1. Getting started} Install the package and run a synthetic.\end{startbox}\hfill\begin{startbox}{Section 2. Processing a station} From seismograms to a filtered stack.\end{startbox}\\[4pt]
+\begin{startbox}{Section 3. Choosing parameters} Penalty, solver, mask, binning.\end{startbox}\hfill\begin{startbox}{Section 4. Testing a detection} Four tests before you interpret.\end{startbox}
+
+\clearpage
+{\setlength{\parskip}{0pt}\tableofcontents}
+
+\vspace{14pt}
+\textbf{Citation.} Cite the method paper, Olugboji et al.\ (2024), \emph{Geophys. J. Int.} 236, 748--763, and the study whose data or parameters you use (Section~\ref{s:papers}).
+\clearpage
+
+% ---------------------------------------------------------------------------
+\section{Getting started}
+
+\subsection{Installation}
+The package is not on PyPI. Install it from a clone of the repository.
+\begin{lstlisting}[language=bash]
+git clone https://github.com/OlugbojiLab/CRISP-RF
+cd CRISP-RF
+python -m pip install "./python[examples]"
+\end{lstlisting}
+Python 3.10 or later is required. Optional dependencies are installed by name.
+
+{\small\begin{tabularx}{\textwidth}{@{}lY@{}}
+\toprule \textbf{Name} & \textbf{Adds}\\ \midrule
+\code{[examples]} & Matplotlib and Jupyter, for the notebooks and figures\\
+\code{[fetch]} & ObsPy, for FDSN data requests and TauP travel times\\
+\code{[io]} & h5py, for MATLAB v7.3 files\\
+\code{[test]} & the test tools\\ \bottomrule
+\end{tabularx}}
+
+A Docker image with all dependencies is described in \code{docs/docker.md}.
+
+\subsection{A first example}
+This script computes synthetic receiver functions for interfaces at 20 and 70 km, inverts them for a sparse Radon model, applies the masking filter and stacks the result.
+\lstinputlisting[language=Python]{quickstart.py}
+It prints \code{Ps trough at 7.83 s}, the Ps arrival time of the 70-km interface. Notebook 01 in \code{python/examples/} extends this example to noisy data and a range of penalties.
+
+\subsection{Terms and notation}
+{\small\begin{tabularx}{\textwidth}{@{}lY@{}}
+\toprule \textbf{Term} & \textbf{Meaning}\\ \midrule
+Receiver function & P-to-S response beneath the station, from deconvolution of the vertical from the radial component\\
+Ps & direct P-to-S conversion at an interface\\
+PpPs, PpSs & crustal multiples, reflected once at the free surface. PpSs arrives together with PsPs\\
+Ray parameter $p$ & horizontal slowness, in s/km. It decreases with epicentral distance\\
+Moveout & change of a phase's arrival time with ray parameter\\
+Gather & receiver functions of one station, ordered by ray parameter or epicentral distance\\
+Radon model $m(\tau,q)$ & amplitude as a function of intercept time and curvature\\
+Masking filter & weights of 1 or 0 on the Radon model. The code calls it the mask\\
+Penalty $\lambda$ or $\alpha$ & the sparsity regularization parameter\\
+Trough, peak & negative and positive arrivals in a stack\\
+SNR & signal-to-noise ratio\\ \bottomrule
+\end{tabularx}}
+
+% ---------------------------------------------------------------------------
+\section{Processing a station}
+\begin{keybox}{In short}
+The workflow has five steps: preprocess the seismograms, deconvolve, stack in distance bins, invert for a sparse Radon model, and filter. The command \code{crisprf run config.yaml} runs all of them. This section follows station CN.ULM in Manitoba, as in notebook 08.
+\end{keybox}
+
+\subsection{Seismograms}
+The CN.ULM data are 249 events from 2005 to 2023 with an SNR above 5. Preprocessing removes the mean and linear trend, applies a 0.03-Hz high-pass filter and rotates the components to vertical, radial and transverse (Z, R, T). The rotation uses the sensor azimuths from the station metadata. Time zero is the iasp91 P arrival predicted with TauP.
+
+Inspect the P wave before you deconvolve. Figure~\ref{f:raw} shows ten of the events with an impulsive P wave. On several records the observed onset precedes the prediction by about 1 s or more, which is why the deconvolution window must start well before the predicted P.
+
+\begin{figure}[!htb]\centering
+\includegraphics[width=0.8\textwidth]{cn_ulm_raw.png}
+\caption{Three-component seismograms of ten events at CN.ULM. The dotted line is the predicted P arrival and the triangle is the onset picked on the trace. Z is black, R is blue and T is red.}\label{f:raw}
+\end{figure}
+
+\subsection{Deconvolution}
+The radial receiver function is the multitaper spectral ratio
+\begin{equation}
+H_R(\omega) = \frac{S_{ZR}(\omega)}{S_{ZZ}(\omega)} ,
+\end{equation}
+where $S_{ZZ}$ is the auto-spectrum of the vertical component and $S_{ZR}$ is its cross-spectrum with the radial. The transverse receiver function uses $S_{ZT}$. The extended-time method (\code{etmt}) sums the spectra of overlapping windows, which preserves the amplitude of later arrivals. CN.ULM uses a 10-s Slepian window, 75\% overlap, two tapers and a 1.5-Hz cosine low-pass filter.
+
+The package has damped versions, \code{etmt\_damped} and \code{mtc\_damped}, which add the pre-event noise power spectrum to the denominator. Use them for new work (Section~\ref{s:limits}).
+
+\subsection{Stacking in distance bins}
+Receiver functions are computed for each event and stacked in overlapping epicentral-distance bins. CN.ULM has 60 bins at 1-degree spacing from 30 to 90 degrees. Each includes the events within 4 degrees of its center, with a median of 30 events. Adjacent bins share events, so their stacks are not independent.
+
+\begin{figure}[!htb]\centering
+\includegraphics[width=0.62\textwidth]{cn_ulm_gather.png}
+\caption{Binned radial receiver functions of CN.ULM. Each trace is normalized to its own maximum. Black lines are the predicted Ps, PpPs and PpSs of a 35-km crust.}\label{f:gather}
+\end{figure}
+
+The input stack is dominated by the Moho Ps near 4.1 s and by the PpSs multiple near 18 s. An arrival near 16 s is present but is not the largest trough.
+
+\subsection{Sparse Radon inversion}\label{s:radon}
+Each interface produces phases with a predictable intercept time and curvature. For a layer of thickness $h$ with velocities $V_P$ and $V_S$, expansion of the travel times to second order in $p$ gives
+
+{\small\begin{center}\begin{tabular}{@{}lll@{}}
+\toprule \textbf{Phase} & \textbf{Intercept time $\tau$} & \textbf{Curvature $q$}\\ \midrule
+Ps & $h\,(1/V_S - 1/V_P)$ & $+\,h\,(V_P - V_S)/2$\\
+PpPs & $h\,(1/V_S + 1/V_P)$ & $-\,h\,(V_P + V_S)/2$\\
+PpSs & $2h/V_S$ & $-\,h\,V_S$\\ \bottomrule
+\end{tabular}\end{center}}
+
+For several layers the terms add. The curvature of Ps grows with depth and is positive, and the curvatures of both multiples are negative.
+
+The receiver functions $d(\omega,p)$ are modeled as a sum over curvature,
+\begin{equation}\label{e:radon}
+d(\omega,p) = \sum_i m(\omega,q_i)\, e^{-\mathrm{i}\omega q_i p^2} , \qquad\text{or}\qquad d = A\,m .
+\end{equation}
+In the package $A$ is the forward operator. The method paper writes the same step as the adjoint transform $\mathcal{R}^\dagger$. The inversion starts from the damped least-squares model
+\begin{equation}\label{e:ls}
+m_0 = \left(A^H A + \mu I\right)^{-1} A^H d ,
+\end{equation}
+which fits the data but smears each arrival along the curvature axis. The sparse model minimizes the data misfit with an $\ell_1$ penalty on the model,
+\begin{equation}\label{e:sparse}
+\min_m\ \tfrac12\,\lVert A m - d\rVert_2^2 + \lambda\,\lVert m\rVert_1 .
+\end{equation}
+
+\begin{figure}[!htb]\centering
+\begin{minipage}[t]{0.49\textwidth}\centering\includegraphics[width=\textwidth]{cn_ulm_radon.png}\end{minipage}\hfill
+\begin{minipage}[t]{0.49\textwidth}\centering\includegraphics[width=\textwidth]{cn_ulm_sparse.png}\end{minipage}
+\caption{Radon models of CN.ULM. Left: damped least-squares model. Right: sparse model after the masking filter, $\lambda=1.0$. Green lines are the limits of the filter.}\label{f:models}
+\end{figure}
+
+\subsection{Masking filter and reconstruction}
+The masking filter $K(\tau,q)$ equals 1 within a range of curvature about the predicted Ps curve $q_{\mathrm{Ps}}(\tau)$ of a reference velocity model, and 0 elsewhere. The filtered receiver functions are
+\begin{equation}\label{e:mask}
+\hat d = A\,(K \odot m) ,
+\end{equation}
+where $\odot$ is the element-wise product. Their stack over ray parameter is the trace to interpret. The filter acts on the model, so the moveout of the retained arrivals is preserved.
+
+Two settings at CN.ULM follow the Mosaic study and differ from the method paper. The inverted window starts at 6 s, which excludes the Moho Ps. The filter extends from $-10$ to $+300$ \qunit\ about the predicted curve and passes negative amplitudes only, which targets velocity decreases with depth.
+
+\begin{figure}[!htb]\centering
+\includegraphics[width=0.62\textwidth]{cn_ulm_filtered.png}
+\caption{Filtered receiver functions of CN.ULM at $\lambda=1.0$. Each trace is normalized to its own maximum.}\label{f:filtered}
+\end{figure}
+
+\textbf{Result.} The filtered stack has its largest trough at 16.27 s, with 3.9\% of the amplitude of the Moho Ps in the input stack. The PpSs energy at 18 to 20 s is removed. The arrival has a curvature of about 378 \qunit, against 207 for a horizontal interface at 16 s in the reference model. At short distances it merges with the predicted PpSs (Section~\ref{s:limits}).
+
+\subsection{Running the workflow on your data}\label{s:run}
+All steps are controlled by one configuration file. The file for CN.ULM is in \code{python/examples/}. Run it from that folder.
+\begin{lstlisting}[language=bash]
+crisprf run cn_ulm_config.yaml
+\end{lstlisting}
+\lstinputlisting[language=yaml]{../../python/examples/cn_ulm_config.yaml}
+
+{\small\begin{tabularx}{\textwidth}{@{}lY@{}}
+\toprule \textbf{Key} & \textbf{Meaning}\\ \midrule
+\code{source} & one of \code{sac\_dir} (a folder of SAC files), \code{gather\_file} (three-component gather), \code{rf\_file} (receiver functions) or \code{public} (an FDSN request)\\
+\code{params} & processing parameters. Appendix~\ref{s:options} lists all of them. \code{H}, \code{Vp}, \code{Vs} and \code{target} define the reference model of the masking filter\\
+\code{crust} & velocity model for the predicted-phase lines in the figures. It does not change the filter\\
+\code{preset} & optional. Parameters of a published study (Section~\ref{s:papers})\\
+\code{output\_dir}, \code{name} & where the results are written, and their file prefix\\ \bottomrule
+\end{tabularx}}
+
+To request public data, replace the source.
+\begin{lstlisting}[language=yaml]
+source:
+  public: {network: CN, station: ULM, starttime: 2020-01-01,
+           endtime: 2021-01-01, cache_dir: waveforms}
+\end{lstlisting}
+Values in \code{params} take precedence over the preset, and the preset over the defaults. For a new station use \code{rebuild\_mode: corrected}, which is the default.
+
+The run writes the receiver functions (\code{\_RF.mat}), the filtered receiver functions (\code{\_RF\_filtered.mat}), the Radon model (\code{\_radon.npz}), four figures, and \code{\_params.json}. That last file records every parameter, its source, and the rejected events.
+
+% ---------------------------------------------------------------------------
+\section{Choosing parameters}\label{s:choose}
+\begin{keybox}{In short}
+Use SRTFISTA with $\lambda$ from 0.8 to 1.4, at least 100 events with an SNR above 5, a low-pass corner of 1.5 Hz or lower, and no amplitude normalization before the inversion. Then run the tests of Section~\ref{s:tests} on your own station.
+\end{keybox}
+
+\subsection{Penalty}
+The penalty $\lambda$ in equation~(\ref{e:sparse}) sets the trade-off between data fit and sparsity. If it is too small, the model retains noise. If it is too large, weak conversions are lost first and then the strong ones (Figure~\ref{f:penalty}).
+
+\begin{figure}[!htb]\centering
+\includegraphics[width=\textwidth]{penalty.pdf}
+\caption{Sparse Radon models of the gather in Figure~\ref{f:one}a at three penalties. Dashed lines are the limits of the masking filter. Each panel is normalized to its own maximum.}\label{f:penalty}
+\end{figure}
+
+\begin{enumerate}
+\item Invert at $\lambda=0.8$, 1.0, 1.2 and 1.4.
+\item Compare the filtered stacks.
+\item Interpret arrivals whose time is independent of $\lambda$. Report their amplitude as a range.
+\end{enumerate}
+\begin{lstlisting}
+for lam in (0.8, 1.0, 1.2, 1.4):
+    out = filter_rf(d, t, p, model, solver="srtfista", lam=lam, seed=1)
+    plt.plot(out.t, out.filtered_stack, label=lam)
+\end{lstlisting}
+
+At CN.ULM the trough stays between 16.20 and 16.27 s for $\lambda$ from 0.8 to 1.3, while its amplitude falls from 5.1\% to 1.9\% of the Moho Ps (Figure~\ref{f:stacks}).
+
+\begin{figure}[!htb]\centering
+\includegraphics[width=0.6\textwidth]{cn_ulm_stacks.png}
+\caption{Filtered stacks of CN.ULM at six penalties. The dashed line is the published arrival time, 16.4 s.}\label{f:stacks}
+\end{figure}
+
+\subsection{Solver}
+\textbf{SRTIS} applies a gradient step and a soft threshold at each iteration,
+\begin{equation}
+m_{k+1} = S_{\alpha_k}\!\left(m_k + \gamma\,A^H(d - A m_k)\right) ,
+\end{equation}
+where $\gamma$ is the step size. The threshold $\alpha_k$ decreases linearly from about $\alpha$ to almost zero. \textbf{SRTFISTA} uses the same step with Nesterov momentum and a constant penalty $\lambda$.
+
+{\small\begin{tabularx}{\textwidth}{@{}lYll@{}}
+\toprule \textbf{Solver} & \textbf{Use} & \textbf{Arrivals recovered} & \textbf{Spurious energy}\\ \midrule
+SRTFISTA, $\lambda=0.8$ & new work and noisy data & 60 of 60 & 0.03\\
+SRTIS, $\alpha=0.01$ & reproducing the method paper & 59 of 60 & 0.36\\ \bottomrule
+\end{tabularx}\\[3pt]
+Ten noise realizations of the synthetic in Figure~\ref{f:one}, with six known arrivals each. Appendix~\ref{s:validation} defines the measures. SRTFISTA was also about seven times faster.}
+
+\subsection{Scaling the amplitudes}
+Do not normalize individual receiver functions or bins before the inversion. The penalty is an absolute threshold, so its effect depends on the amplitude of the data. If the data must be rescaled, scale the penalty with them,
+\begin{equation}
+\lambda_{\mathrm{new}} = \lambda_{\mathrm{old}}\,\frac{\max|A^H d_{\mathrm{new}}|}{\max|A^H d_{\mathrm{old}}|} .
+\end{equation}
+The option \code{lam\_frac} does this. It sets $\lambda$ to a fraction of $\max|A^H d|$ and replaces \code{lam}. For CN.ULM, $\lambda=0.8$ corresponds to \code{lam\_frac=0.215}. Normalizing events or bins one by one also changes their relative weight, which no penalty corrects.
+
+\subsection{Masking filter}
+The \code{target} is the deepest interface of the reference model, and the filter follows its predicted Ps curve. Choose the width for the purpose.
+
+{\small\begin{tabularx}{\textwidth}{@{}llY@{}}
+\toprule \textbf{Study} & \textbf{\code{mask\_band}} & \textbf{Properties}\\ \midrule
+Method paper & $[-50,\,50]$ & narrow. Strong rejection of multiples, and sensitive to errors in the reference model\\
+Mosaic study & $[-10,\,300]$ & wide and one-sided, with \code{mask\_amplitude: negative}. Tolerates a larger moveout than predicted\\ \bottomrule
+\end{tabularx}}
+
+Plot the filter on the Radon model and check that the target arrival lies inside it (Figure~\ref{f:models}). At CN.ULM the narrow filter retains about a quarter of the amplitude obtained with the wide one.
+
+\subsection{Events, bins and frequency}
+Table~\ref{t:best} summarizes tests in which one choice was changed at a time. On real data the measure is the percentage of 50 event resamplings in which the largest trough of CN.ULM stays at 15.5 to 17 s. On synthetics it is the percentage of 20 noise realizations in which a known arrival is recovered.
+
+\begin{table}[!htb]\small
+\caption{Recommended data preparation and the evidence for it.}\label{t:best}
+\begin{tabularx}{\textwidth}{@{}P{2.7cm}P{4.3cm}Y@{}}
+\toprule \textbf{Choice} & \textbf{Recommendation} & \textbf{Evidence}\\ \midrule
+Normalization & none & Real data, $\lambda$ not rescaled: 12\% with events normalized to their maximum, 46\% with bins normalized to their rms. With $\lambda$ rescaled: 100\%\\ \addlinespace
+Number of events & 100 or more & Real data: 80\% with 25 events, 92\% with 50, 100\% with 100 or more\\ \addlinespace
+Outlier events & remove before stacking, or use the median & Synthetic, one event in ten corrupted: 60\% with inverse-variance weights, 95\% with the median\\ \addlinespace
+Masking filter & wide, negative amplitudes, input from 6 s & Real data: 100\%, against 90 to 92\% with the narrow filter. The difference is within the uncertainty\\ \addlinespace
+Low-pass corner & 1.5 Hz or lower & Real data: the trough decreases from 5.1\% to 3.6\% of the Moho Ps at 2 Hz\\ \addlinespace
+SNR threshold & 5 & Real data: 100\% at 5, 7 and 10\\ \addlinespace
+Bin width & 8 degrees & Real data: 100\% at 2, 4 and 8 degrees\\ \addlinespace
+Event weights & inverse variance & No difference from SNR weights, mean or median on clean data\\ \bottomrule
+\end{tabularx}
+\end{table}
+
+These tests use one station and one synthetic crust, so small differences would not be resolved. Figure~\ref{f:best} in Appendix~\ref{s:validation} shows all of the real-data results.
+
+% ---------------------------------------------------------------------------
+\section{Testing a detection}\label{s:tests}
+\begin{keybox}{In short}
+A trough in a filtered stack can originate from structure, from a crustal multiple or from the inversion. Interpret it only if it is stable with penalty, stable under event resampling and absent from a crust-only synthetic. Report whether a second solver also recovers it.
+\end{keybox}
+
+\subsection{Stability with penalty}
+Measure the amplitude in fixed 2-s windows at each penalty, and check that the same window holds the largest trough. Do not pick the minimum of a single stack. At CN.ULM the 16--18 s window is the largest at every penalty from 0.8 to 1.3.
+
+\subsection{Event bootstrap}
+Resample the events with replacement before binning. Resampling the binned traces underestimates the uncertainty, because adjacent bins share events. An example is \code{bootstrap\_cn\_ulm.py} in \code{python/examples/scripts/}. At CN.ULM the largest trough stays at 15.5 to 17 s in 43 of 50 resamplings at $\lambda=0.9$ and in 48 of 50 at $\lambda=1.1$. The others pick 6.7 to 6.9 s, near the start of the inverted window.
+
+\begin{figure}[!htb]\centering
+\includegraphics[width=0.6\textwidth]{cn_ulm_bootstrap.png}
+\caption{Event bootstrap of CN.ULM. The shaded range is 15.5 to 17 s.}\label{f:boot}
+\end{figure}
+
+The interval applies to a fixed masking filter and binning. It does not include the choice of inverted window or deconvolution method.
+
+\subsection{Crust-only synthetic}
+Process a synthetic that contains only the Moho Ps, PpPs and PpSs, to test whether the crust alone can produce the arrival. The script \code{wavenull\_cn\_ulm.py} uses the observed vertical components, a crust-only radial response and the noise of each event, and applies every step from deconvolution to stacking. At CN.ULM three noise realizations give no arrival at 15.5 to 17 s.
+
+Run a positive control as well. With an injected conversion of 5\% of the P amplitude, or 14.3\% of the Moho Ps, \code{etmt} recovers 12.0\% and \code{mtc} 14.2\% of the Moho Ps.
+
+\subsection{Second solver}
+Invert the same gather with SRTIS and with SRTFISTA, and report it if only one recovers the arrival. At CN.ULM, SRTIS with the settings of the method paper has a trough at 16.6 s with 2.8\% of the Moho Ps, but the troughs at 6.8, 9.4 and 18.5 s are larger. SRTIS is consistent with a conversion near 16 s and does not isolate it. One reason is the narrow masking filter, which ends at a curvature of 323 \qunit\ at 16 s, while SRTFISTA places the arrival at 378.
+
+\begin{figure}[!htb]\centering
+\includegraphics[width=0.58\textwidth]{cn_ulm_srtis.png}
+\caption{Filtered stacks of the same CN.ULM gather with SRTIS and with SRTFISTA.}\label{f:srtis}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Limitations and troubleshooting}
+\subsection{Limitations}\label{s:limits}
+\begin{itemize}
+\item \textbf{Flat, isotropic layers.} The predicted moveout assumes laterally homogeneous and isotropic layers. Dipping interfaces and anisotropy change it.
+\item \textbf{Interference at short distances.} At CN.ULM the trough is at 15.9 s at the largest distances and 16.7 s at intermediate distances. At the shortest distances it reaches 17.6 s, where PpSs is also predicted. Interference with PpSs may increase the apparent curvature. This has not been tested.
+\item \textbf{Deconvolution method.} At CN.ULM the largest trough moves to 6.9 s when \code{mtc} replaces \code{etmt}. The cause is not known.
+\item \textbf{Amplitudes.} Filtered amplitudes depend on the penalty and the solver. In one synthetic SRTFISTA returned 0.43 of the Moho amplitude and SRTIS 0.55. Compare amplitude ratios within one result.
+\item \textbf{Damping in \code{mtc} and \code{etmt}.} The published \code{mtc} adds a noise amplitude to a signal power, so its damping depends on the units of the data. The published \code{etmt} has no damping. Use \code{mtc\_damped} or \code{etmt\_damped} for new work.
+\item \textbf{Curvature is not depth.} Convert $(\tau,q)$ with a velocity model before you quote a depth.
+\end{itemize}
+
+\subsection{Troubleshooting}
+\begin{warnbox}{The Radon model is zero everywhere}
+The penalty exceeds every coefficient. Reduce \code{lam} or \code{alpha}, or set \code{lam\_frac=0.2}. Check that the input is not zero.
+\end{warnbox}
+\begin{warnbox}{The filtered stack is zero but the input has arrivals}
+The masking filter excludes the target. Plot it on the Radon model, and compare the predicted $(\tau,q)$ of the phase with the \code{target} interface and the reference model.
+\end{warnbox}
+\begin{warnbox}{The result differs from a published trace}
+The published runs used a routine with an indexing slip in the inverse FFT when the lower frequency limit is 0 Hz. Set \code{rebuild\_mode: as\_run} to reproduce them and \code{corrected} for new work. The Radon models are not affected.
+\end{warnbox}
+\begin{warnbox}{The inversion is slow}
+Use SRTFISTA. Reduce the frequency range, the number of curvature samples or the number of iterations.
+\end{warnbox}
+\begin{warnbox}{Installation, data requests and files}
+If \code{import crisprf} fails, install the package in the environment that runs the notebook. If an FDSN request fails, install \code{[fetch]} and check the operating dates of the station. The client sends no credentials, so restricted data are refused. MATLAB v7.3 files need \code{[io]}.
+\end{warnbox}
+
+% ---------------------------------------------------------------------------
+\section{Reproducing published results}\label{s:papers}
+\subsection{Presets}
+\code{crisprf.presets} records the parameters of each study and the source of every value. If a study does not establish a value, the preset leaves it open and the run stops with its name.
+\begin{lstlisting}
+out = filter_rf(d, t, p, preset="mosaic", station="MY.KOM")
+\end{lstlisting}
+The Mosaic preset needs a penalty for each station. It is recorded for AU.KMBL, MY.KOM, AU.PSA00 and TM.SRDT. For other stations give \code{lam}.
+
+\subsection{Notebooks}
+{\small\begin{tabularx}{\textwidth}{@{}lY@{}}
+\toprule \textbf{Notebook} & \textbf{Content}\\ \midrule
+00 & Figures 3, 4 and S7 of the method paper, rebuilt from its description\\
+01 & Synthetic 70-km discontinuity beneath a thin crust (Supplementary Figures 12 and 15 of the Mosaic study)\\
+02 & SRTIS and SRTFISTA iteration by iteration at AU.KMBL (Supplementary Figure 13)\\
+03 & Shallow negative arrivals at MY.KOM, AU.PSA00 and TM.SRDT (Supplementary Figure 14)\\
+06 & Seismograms to receiver functions\\
+07 & Comparison of SRTIS and SRTFISTA on synthetics\\
+08 & CN.ULM from seismograms to the filtered stack, with the tests of Section~\ref{s:tests}\\ \bottomrule
+\end{tabularx}}
+
+\code{matlab/examples/} has MATLAB versions of notebooks 01 to 03. \code{docs/matlab\_to\_python.md} relates each MATLAB function to its Python equivalent and its test.
+
+\subsection{References}
+Cite the method paper (1) and the study whose data, parameters or results you use.
+\begin{enumerate}\small
+\item Olugboji, T., Zhang, Z., Carr, S., Ekmekci, C. \& Cetin, M. (2024). On the detection of upper mantle discontinuities with radon-transformed receiver functions (CRISP-RF). \emph{Geophysical Journal International} 236(2), 748--763. \url{https://doi.org/10.1093/gji/ggad447}
+\item Zhang, Z. \& Olugboji, T. (2024). Crustal Imaging with Noisy Teleseismic Receiver Functions Using Sparse Radon Transforms. \emph{Bulletin of the Seismological Society of America} 114, 1600--1612. \url{https://doi.org/10.1785/0120230254}
+\item Carr, S. A. B. \& Olugboji, T. (2024). A Taxonomy of Upper-Mantle Stratification in the US. \emph{Journal of Geophysical Research: Solid Earth} 129. \url{https://doi.org/10.1029/2024JB028781}
+\item Legre, J.-J. \& Olugboji, T. (2025). The Origins of Africa's Upper Mantle Discontinuities. \emph{Geochemistry, Geophysics, Geosystems} 26. \url{https://doi.org/10.1029/2025GC012315}
+\item Carr, S. A. B., Olugboji, T., Park, J. \& Karato, S. (2025). High-resolution mapping of North America suggests numerous low-velocity zones above and below the mantle transition zone. \emph{Tectonophysics} 908, 230775. \url{https://doi.org/10.1016/j.tecto.2025.230775}
+\item Olugboji, T., Legre, J.-J., Carr, S. A. B., Sudholz, Z. J. \& Waszek, L. The Mosaic Architecture of Continental Lithosphere. In review at \emph{Nature Communications}.
+\end{enumerate}
+
+% ---------------------------------------------------------------------------
+\clearpage
+\appendix
+\section{Validation}\label{s:validation}
+\subsection{Comparison with the MATLAB reference}
+The Radon operators, masking filter, solvers, migration and deconvolution are compared with stored MATLAB R2022a outputs. The relative tolerance is $10^{-10}$ for the linear operators, $10^{-6}$ for FFT-based and iterative steps, and $3\times10^{-3}$ for resampling. \code{matlab/tests/run\_tests.m} runs the same cases in MATLAB.
+
+\subsection{Published figures}
+Notebook 00 rebuilds Figures 3, 4 and S7 of the method paper. Some settings of the noisy Figure 4 are not stated in the paper and were fitted to the published figure. The notebook lists them.
+
+\begin{figure}[!htb]\centering
+\includegraphics[width=0.72\textwidth]{fig4.png}
+\caption{Figure 4 of the method paper, rebuilt by notebook 00. (a, b) Noisy gather and its stack. (c) Damped least-squares model. (d, e) Filtered gather and its stack. (f) Sparse Radon model with the limits of the masking filter. Panels (c) and (f) are scaled to their own maxima.}\label{f:fig4}
+\end{figure}
+
+Notebooks 02 and 03 reproduce Supplementary Figures 13 and 14 of the Mosaic study at four stations, and stop if a value is outside its tolerance. The single-station figures of the other studies have not been reproduced, because their exact inputs or scripts are not available.
+
+\subsection{Solver comparison on synthetics}
+The synthetic of Figure~\ref{f:one} has six arrivals of known time, curvature and amplitude. Both solvers used the same curvature grid, frequency range and masking filter, and 30 iterations. Without noise both recover all six arrivals within 0.07 s and 18 \qunit. Table~\ref{t:solver} gives the results for ten noise realizations.
+
+\begin{table}[!htb]\small
+\caption{Solver comparison with noise. ``Recovered'' counts arrivals out of 60 with the correct polarity within 0.8 s and 80 \qunit\ of the known position. MD/Moho is the amplitude ratio of the 120-km and Moho Ps in the filtered stack, and its true value is $-0.58$. ``Spurious'' is the median fraction of model energy more than 1 s or 150 \qunit\ from every known arrival.}\label{t:solver}
+\begin{tabularx}{\textwidth}{@{}Ylll@{}}
+\toprule \textbf{Solver} & \textbf{Recovered} & \textbf{MD/Moho, median (range)} & \textbf{Spurious}\\ \midrule
+SRTIS, $\alpha=0.01$ & 59 & $-0.55$ ($-0.77$ to $-0.35$) & 0.36\\
+SRTIS, $\alpha=0.10$ & 50 & $-0.45$ ($-0.67$ to $-0.22$) & 0.00\\
+SRTFISTA, $\lambda=0.8$ & 60 & $-0.57$ ($-0.60$ to $-0.54$) & 0.03\\
+SRTFISTA, $\lambda=1.4$ & 60 & $-0.56$ ($-0.58$ to $-0.54$) & 0.01\\ \bottomrule
+\end{tabularx}
+\end{table}
+
+The SRTIS threshold decreases to almost zero in the last iterations, which readmits low-amplitude noise. The SRTFISTA penalty is constant. The synthetic has the same parabolic moveout that both solvers assume, so this test does not establish which is more accurate on real data.
+
+\subsection{Data preparation at CN.ULM}
+Figure~\ref{f:best} gives the real-data results summarized in Table~\ref{t:best}. Each row changes one choice and repeats the inversion for 50 event resamplings.
+
+\begin{figure}[!htb]\centering
+\includegraphics[width=0.95\textwidth]{cn_ulm_bestpractice.png}
+\caption{Fifty event resamplings of CN.ULM for each choice. Left: fraction with the largest trough at 15.5 to 17 s, with 95\% intervals. Right: median time of that trough (dot) and its 5 to 95\% range (bar). The dotted line is 16.28 s, the result with the settings of Section~2.}\label{f:best}
+\end{figure}
+
+\clearpage
+\section{Options of \code{crisprf run}}\label{s:options}
+These are the keys of \code{params}. Lists are written in brackets.
+{\small\setlength{\parskip}{0pt}\renewcommand{\arraystretch}{1.05}
+\begin{longtable}{@{}P{3.3cm}P{2.9cm}P{1.9cm}P{7.0cm}@{}}
+\toprule \textbf{Option} & \textbf{Default} & \textbf{Unit} & \textbf{Meaning}\\ \midrule \endhead
+\bottomrule \endfoot
+\input{options}
+\end{longtable}}
+These options have no default.
+
+{\small\begin{tabularx}{\textwidth}{@{}lY@{}}
+\toprule \textbf{Option} & \textbf{Meaning}\\ \midrule
+\code{lam} & SRTFISTA penalty. SRTFISTA needs this or \code{lam\_frac}\\
+\code{lam\_frac} & SRTFISTA penalty as a fraction of $\max|A^H d|$. It overrides the penalty of a preset and cannot be combined with \code{lam}\\
+\code{seed} & random seed of the SRTFISTA step-size estimate. SRTFISTA needs it\\
+\code{station} & station code, for a preset with one penalty per station\\
+\code{decon\_window} & length of the extended-time taper window, s\\
+\code{detrend} & remove a linear trend from each receiver function before the inversion (on unless set to false)\\
+\code{decon\_method}, \code{filter\_solver} & other names of \code{decon} and \code{solver}\\ \bottomrule
+\end{tabularx}}
+
+The \code{public} source takes \code{network}, \code{station}, \code{starttime}, \code{endtime} and \code{cache\_dir}, and optionally \code{wave\_service}, \code{event\_service}, \code{channel}, \code{minmagnitude}, \code{maxmagnitude}, \code{minradius}, \code{maxradius}, \code{max\_events}, \code{arrival\_rule}, \code{before\_s} and \code{after\_s}. \code{H}, \code{Vp} and \code{Vs} must be given together and have equal length. An unknown option stops the run.
+
+\clearpage
+\section{Functions}\label{s:functions}
+The docstring of each function gives its arguments, array shapes and units.
+{\small\setlength{\parskip}{0pt}
+\begin{longtable}{@{}P{6.1cm}P{9.6cm}@{}}
+\toprule \textbf{Function} & \textbf{Purpose}\\ \midrule \endhead
+\bottomrule \endfoot
+\input{functions}
+\end{longtable}}
+\end{document}

@@ -1,0 +1,43 @@
+\code{before\_p} & \code{120} & s & waveform kept before the P arrival\\
+\code{after\_p} & \code{300} & s & waveform kept after P\\
+\code{fband} & \code{[0.05, 0]} & Hz & accepted for compatibility; not used\\
+\code{baz\_range} & \code{[0, 360]} & deg & back-azimuth range of the events\\
+\code{dist\_range} & \code{[30, 90]} & deg & epicentral-distance range of the events\\
+\code{snr\_range} & \code{[2, 100]} &  & signal-to-noise range of the events\\
+\code{include\_noise} & \code{10} & s & pre-event length of the cut record, before the predicted P\\
+\code{nsewin} & \code{90} & s & noise window before the cut\\
+\code{timedur} & \code{120} & s & signal window after the cut\\
+\code{timeshift} & \code{0} & s & shift of the signal window\\
+\code{pvel} & \code{7.5} & km/s & P velocity for the rotations\\
+\code{svel} & \code{4.412} & km/s & S velocity for the rotations (pvel/1.7)\\
+\code{fcut} & \code{1.5} & Hz & corner of the cosine low-pass filter applied to the receiver functions\\
+\code{binmin} & \code{30} & deg & first distance-bin edge\\
+\code{binmax} & \code{80} & deg & last distance-bin edge\\
+\code{bindelta} & \code{1} & deg & spacing of the bin centers\\
+\code{binwidth} & \code{5} & deg & full width of the stacking bin\\
+\code{taper\_nw} & \code{2.5} &  & multitaper time-bandwidth product\\
+\code{taper\_k} & \code{2} &  & number of tapers\\
+\code{qmin} & \code{-3000} & s\,(s/km)$^{-2}$ & lowest curvature of the Radon model\\
+\code{qmax} & \code{3000} & s\,(s/km)$^{-2}$ & highest curvature of the Radon model\\
+\code{nq} & \code{400} &  & number of curvature samples\\
+\code{fmin} & \code{0} & Hz & lowest frequency in the Radon operator\\
+\code{fmax} & \code{10} & Hz & highest frequency in the Radon operator\\
+\code{mu} & \code{50} &  & damping of the least-squares starting model\\
+\code{alpha} & \code{0.01} &  & SRTIS sparsity penalty\\
+\code{tstep} & \code{0.5} &  & SRTIS step size\\
+\code{maxiter} & \code{30} &  & solver iterations\\
+\code{order} & \code{2} &  & moveout order (2 is parabolic)\\
+\code{H} & \code{[31, 34, 0]} & km & mask model layer thicknesses\\
+\code{Vp} & \code{[6.4, 8.1, 8]} & km/s & mask model P velocities\\
+\code{Vs} & \code{[3.85, 4.5, 4.3]} & km/s & mask model S velocities\\
+\code{target} & \code{2} &  & interface (counted from 1) whose Ps curve centers the mask; it must be the deepest interface of the model\\
+\code{twin} & \code{[0, 20]} & s & figure time window\\
+\code{qwin} & \code{[-400, 400]} & s\,(s/km)$^{-2}$ & figure curvature window\\
+\code{decon} & \code{mtc} &  & deconvolution method\\
+\code{solver} & \code{srtis} &  & sparse Radon solver, srtis or srtfista\\
+\code{mask\_band} & \code{[-50, 50]} & s\,(s/km)$^{-2}$ & masking-filter limits about the reference curve\\
+\code{mask\_amplitude} & \code{None} &  & polarity kept by the masking filter: positive, negative or None (both)\\
+\code{mask\_time\_range} & \code{None} & s & time range of the masking filter; None is the whole trace\\
+\code{overlap} & \code{0.75} &  & overlap of the extended-time windows\\
+\code{rebuild\_mode} & \code{corrected} &  & inverse-FFT convention used to rebuild the receiver functions; as\_run reproduces the published runs\\
+\code{filter\_twin} & \code{[0, 20]} & s & time window that is inverted\\
