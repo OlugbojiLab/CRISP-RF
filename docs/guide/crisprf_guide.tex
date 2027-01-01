@@ -186,7 +186,7 @@ source:
 \end{lstlisting}
 Values in \code{params} take precedence over the preset, and the preset over the defaults. For a new station use \code{rebuild\_mode: corrected}, which is the default.
 
-The run writes the receiver functions (\code{\_RF.mat}), the filtered receiver functions (\code{\_RF\_filtered.mat}), the Radon model (\code{\_radon.npz}), four figures, and \code{\_params.json}. That last file records every parameter, its source, and the rejected events.
+The run writes the receiver functions (\code{\_RF.mat}), the filtered receiver functions (\code{\_RF\_filtered.mat}), the Radon model (\code{\_radon.npz}), figures of the gathers, Radon model and stack, and \code{\_params.json}. A run that starts from seismograms also draws the waveforms. The parameter file records every parameter, its source, and the rejected events.
 
 % ---------------------------------------------------------------------------
 \section{Choosing parameters}\label{s:choose}
@@ -388,7 +388,7 @@ Notebooks 02 and 03 reproduce Supplementary Figures 13 and 14 of the Mosaic stud
 The synthetic of Figure~\ref{f:one} has six arrivals of known time, curvature and amplitude. Both solvers used the same curvature grid, frequency range and masking filter, and 30 iterations. Without noise both recover all six arrivals within 0.07 s and 18 \qunit. Table~\ref{t:solver} gives the results for ten noise realizations.
 
 \begin{table}[!htb]\small
-\caption{Solver comparison with noise. ``Recovered'' counts arrivals out of 60 with the correct polarity within 0.8 s and 80 \qunit\ of the known position. MD/Moho is the amplitude ratio of the 120-km and Moho Ps in the filtered stack, and its true value is $-0.58$. ``Spurious'' is the median fraction of model energy more than 1 s or 150 \qunit\ from every known arrival.}\label{t:solver}
+\caption{Solver comparison with noise. ``Recovered'' counts arrivals out of 60 with the correct polarity within 0.8 s and 80 \qunit\ of the known position. MD/Moho is the ratio of the 120-km and Moho Ps peaks in the Radon model before the masking filter, and its true value is $-0.58$. In the filtered stack the ratio is smaller, $-0.25$ to $-0.30$. ``Spurious'' is the median fraction of model energy more than 1 s or 150 \qunit\ from every known arrival.}\label{t:solver}
 \begin{tabularx}{\textwidth}{@{}Ylll@{}}
 \toprule \textbf{Solver} & \textbf{Recovered} & \textbf{MD/Moho, median (range)} & \textbf{Spurious}\\ \midrule
 SRTIS, $\alpha=0.01$ & 59 & $-0.55$ ($-0.77$ to $-0.35$) & 0.36\\
