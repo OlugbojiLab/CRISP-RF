@@ -435,18 +435,13 @@ def rotate_zne_to_zrt(
     ``cmpaz`` holds the azimuths of the N and E components (degrees clockwise
     from north). The rotation angle is ``baz + 180 - cmpaz_N``. Components that
     are not orthogonal and right-handed within ``tol`` degrees raise
-    ``ValueError``, as the reference does.
+    ``ValueError``.
     """
     hor_n = np.asarray(hor_n, dtype=float)
     hor_e = np.asarray(hor_e, dtype=float)
     c1, c2 = float(cmpaz[0]), float(cmpaz[1])
-    ortho = abs(np.cos(np.deg2rad(c2 - c1))) <= 1e-6 and abs(
-        np.sin(np.deg2rad(c2 - c1)) - 1.0
-    ) <= 1e-6
-    if not ortho:
-        ang = abs(c2 - c1)
-        if not (ang <= tol or (ang % 90.0) <= tol):
-            raise ValueError("horizontal components are not orthogonal and right-handed")
+    if abs((c2 - c1) % 360.0 - 90.0) > tol:
+        raise ValueError("horizontal components are not orthogonal and right-handed")
     k = np.deg2rad(np.mod(baz + 180.0 - c1, 360.0))
     c, s = np.cos(k), np.sin(k)
     hor_rad = c * hor_n + s * hor_e
@@ -725,6 +720,30 @@ def _split_events(streams):
     return events
 
 
+_EDGE_S = 1.0          # seconds of a P window that a component may miss at its ends
+_AZIMUTH_TOL = 5.0     # degrees, as in rotateWaveforms.m
+
+
+def _read_at(tr, offset: float, i0: int, i1: int, dt: float, method: str):
+    """Samples of ``tr`` at times ``i0*dt ... (i1-1)*dt``, or ``None``.
+
+    ``offset`` is the start of ``tr`` on that time axis, s. Samples on the same
+    grid are copied as they are; others are interpolated. Up to ``_EDGE_S`` s
+    missing at an end is filled with the end value.
+    """
+    y = np.asarray(tr.data, dtype=float)
+    delta = float(tr.stats.delta)
+    first, last = offset / dt, (offset + (y.size - 1) * delta) / dt      # in output samples
+    if first - i0 > _EDGE_S / dt or (i1 - 1) - last > _EDGE_S / dt:
+        return None
+    k = np.arange(i0, i1)
+    shift = round(first)
+    if abs(delta - dt) * y.size < 0.01 * dt and abs(first - shift) < 0.01:
+        return y[np.clip(k - shift, 0, y.size - 1)]
+    told = np.arange(y.size) * delta
+    return resample_trace(told, y, np.clip(k * dt - offset, 0.0, told[-1]), method=method)
+
+
 def _event_label(traces):
     for tr in traces:
         name = getattr(tr.stats, "sac", None)
@@ -769,14 +788,17 @@ def gather_from_stream(
 
     1. the Z and the two horizontal components are required; channels ``N``/``E``
        and ``1``/``2`` are both accepted, and the component azimuths come from
-       ``CMPAZ``;
-    2. gaps (a component split into two traces), NaNs, unequal sample rates and
-       unequal lengths are checked. Unequal rates are resampled to the fastest
-       rate with the spline method of ``crisprf_resample.m``; unequal lengths
-       are padded or cut to the longest trace;
+       ``CMPAZ``. Without it, ``N``/``E`` are taken as 0 and 90 degrees and
+       ``1``/``2`` are rejected, because their azimuth can be anything;
+    2. gaps (a component split into two traces) and NaNs are rejected. All
+       events are brought to one sample interval, the finest in the input, with
+       the spline method of ``crisprf_resample.m``. The three components are
+       read at the same absolute times, whatever their start times. A component
+       that misses more than one second of the P window rejects the event;
     3. each trace is detrended (linear trend and mean);
     4. the horizontal pair is rotated to R and T with its azimuths and the
-       event back azimuth;
+       event back azimuth. A left-handed pair is exchanged first, and a pair
+       that is not 90 degrees apart, within 5 degrees, is rejected;
     5. the P time comes from the SAC ``T0`` header (seconds after the cut
        start); the window ``[P - before_p, P + after_p]`` is cut, the SNR of Z
        and R is computed as ``sac2matv3`` does, and ``shift_window`` cuts the
@@ -822,6 +844,7 @@ def gather_from_stream(
     kept = {"R": [], "T": [], "Z": [], "N": [], "L": [], "Q": [], "P": [], "S": [], "H": []}
     dist, slow, baz, snrs, labels = [], [], [], [], []
     rejected = []
+    complete = []
 
     for traces in events:
         label = _event_label(traces)
@@ -842,66 +865,65 @@ def gather_from_stream(
         if duplicate:
             rejected.append({"event": label, "reason": "duplicate component (gap or split trace)"})
             continue
-
-        ztr, ntr, etr = by_comp["Z"], by_comp["N"], by_comp["E"]
-        rates = [float(tr.stats.delta) for tr in (ztr, ntr, etr)]
-        if min(rates) <= 0:
+        if min(float(tr.stats.delta) for tr in by_comp.values()) <= 0:
             rejected.append({"event": label, "reason": "non-positive sample interval"})
             continue
-        if max(rates) - min(rates) > 1e-9:
-            dt_new = min(rates)
-            resampled = []
-            for tr in (ztr, ntr, etr):
-                data = np.asarray(tr.data, dtype=float)
-                n_new = int(round(data.size * tr.stats.delta / dt_new))
-                told = np.arange(data.size) * tr.stats.delta
-                tnew = np.arange(n_new) * dt_new
-                resampled.append(resample_trace(told, data, tnew, method=resample_method))
-            n_common = max(x.size for x in resampled)
-            z = np.zeros(n_common)
-            n = np.zeros(n_common)
-            e = np.zeros(n_common)
-            z[: resampled[0].size] = resampled[0]
-            n[: resampled[1].size] = resampled[1]
-            e[: resampled[2].size] = resampled[2]
-            dt = dt_new
-        else:
-            lengths = [tr.stats.npts for tr in (ztr, ntr, etr)]
-            n_common = int(max(lengths))
-            z = np.zeros(n_common)
-            n = np.zeros(n_common)
-            e = np.zeros(n_common)
-            for out, tr in ((z, ztr), (n, ntr), (e, etr)):
-                data = np.asarray(tr.data, dtype=float)
-                out[: data.size] = data
-            dt = rates[0]
 
-        if not (np.all(np.isfinite(z)) and np.all(np.isfinite(n)) and np.all(np.isfinite(e))):
+        complete.append((label, by_comp["Z"], by_comp["N"], by_comp["E"]))
+
+    # One sample interval for the whole gather: the finest one. No trace is
+    # ever brought to a coarser interval, so nothing can alias.
+    dt = min((float(tr.stats.delta) for _, *trio in complete for tr in trio), default=0.0)
+
+    for label, ztr, ntr, etr in complete:
+        if not all(np.all(np.isfinite(tr.data)) for tr in (ztr, ntr, etr)):
             rejected.append({"event": label, "reason": "NaN or infinite sample"})
             continue
 
+        # The window is set on the Z trace, then every component is read at the
+        # same absolute times.
         ptime_hdr = _sac_get(ztr, "t0")
         ptime = ptime_hdr if ptime_hdr is not None and ptime_hdr > 0 else before_p
         i0 = int(_matlab_round((ptime - before_p) / dt))
         i1 = int(_matlab_round((ptime + after_p) / dt))
-        if i0 < 0 or i1 > n_common or i1 <= i0:
-            span = n_common * dt
+        span = ztr.stats.npts * float(ztr.stats.delta)
+        if i0 < 0 or i1 * dt > span + _EDGE_S or i1 <= i0:
             rejected.append(
                 {"event": label, "reason": f"P window {ptime:.1f}s not inside a {span:.1f}s trace"}
             )
             continue
-        z, n, e = z[i0:i1], n[i0:i1], e[i0:i1]
+        start = ztr.stats.starttime
+        cut = [_read_at(tr, float(tr.stats.starttime - start), i0, i1, dt, resample_method)
+               for tr in (ztr, ntr, etr)]
+        short = [c for c, x in zip(("Z", "N", "E"), cut, strict=True) if x is None]
+        if short:
+            rejected.append({"event": label, "reason": "component " + ",".join(short)
+                             + " does not cover the P window"})
+            continue
+        z, n, e = cut
 
         if detrend:
             z = detrend_traces(z)
             n = detrend_traces(n)
             e = detrend_traces(e)
 
-        cmpaz_n = _sac_get(ntr, "cmpaz", 0.0)
-        cmpaz_e = _sac_get(etr, "cmpaz", 90.0)
-        if cmpaz_n > cmpaz_e:
+        azimuths = []
+        for tr, nominal in ((ntr, 0.0), (etr, 90.0)):
+            numbered = str(tr.stats.channel)[-1:] in ("1", "2")
+            azimuths.append(_sac_get(tr, "cmpaz", None if numbered else nominal))
+        if None in azimuths:
+            rejected.append({"event": label, "reason": "channels 1 and 2 without the sensor "
+                             "azimuth (CMPAZ)"})
+            continue
+        cmpaz_n, cmpaz_e = azimuths
+        turn = (cmpaz_e - cmpaz_n) % 360.0
+        if abs(turn - 270.0) <= _AZIMUTH_TOL:          # left-handed pair: E is the first
             n, e = e, n
             cmpaz_n, cmpaz_e = cmpaz_e, cmpaz_n
+        elif abs(turn - 90.0) > _AZIMUTH_TOL:
+            rejected.append({"event": label, "reason": f"horizontal azimuths {cmpaz_n:.1f} and "
+                             f"{cmpaz_e:.1f} are not 90 degrees apart"})
+            continue
         baz_ev = _sac_get(ztr, "baz")
         if baz_ev is None:
             rejected.append({"event": label, "reason": "no BAZ header"})

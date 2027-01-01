@@ -16,7 +16,7 @@ params:
   filter_twin: [6.0, 35.0]
   detrend: false
   seed: 1
-  rebuild_mode: as_run
+  rebuild_mode: as_run      # as in the published runs; use corrected for a new station
   mu: 50.0
   fmin: 0.0
   fmax: 10.0

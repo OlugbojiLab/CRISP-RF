@@ -78,7 +78,9 @@ def kdiag_mask(
         Reference velocity model, layer thickness (last entry 0) and velocities,
         km and km/s.
     target : int
-        Interface index counting from the top, **1-based** as in the MATLAB.
+        Interface index counting from the top, **1-based** as in the MATLAB. It
+        must be the deepest interface of the model, ``len(H) - 1``, because the
+        curve is made by moving that interface.
     band : (float, float), optional
         Offsets ``(lower, upper)`` added to the reference curve. Default
         ``(-50, 50)`` is the GJI mask; ``(-10, 300)`` is the Mosaic mask.
@@ -106,6 +108,13 @@ def kdiag_mask(
     taus = np.asarray(taus, dtype=float)
     qs = np.asarray(qs, dtype=float)
     M = np.asarray(M)
+
+    if target != H.size - 1:
+        raise ValueError(
+            f"target must be the deepest interface, {H.size - 1} for this {H.size}-layer "
+            f"model, not {target}: the mask curve is made by moving that interface, and "
+            "with any other target the mask would keep the whole model"
+        )
 
     nn = 100
     hbot = np.linspace(20.0, 200.0, nn)

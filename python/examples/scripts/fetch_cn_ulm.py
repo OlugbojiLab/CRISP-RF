@@ -146,8 +146,7 @@ def regularise(stream: Stream) -> Stream:
 def preprocess(cache: Path, catalogue: dict[str, tuple[str, float]]) -> dict:
     cols = {k: [] for k in ("R", "T", "Z", "N")}
     dist, slow, baz, snr, mag, when, eid = [], [], [], [], [], [], []
-    folders = sorted(p for p in cache.iterdir()
-                     if p.is_dir() and (p / "meta.json").exists())
+    folders = sorted((p.parent for p in cache.rglob("meta.json")), key=lambda p: p.name)
     t0 = time.time()
     for n, folder in enumerate(folders):
         stream = Stream()

@@ -328,7 +328,7 @@ params:
   filter_twin: [6.0, 35.0]
   detrend: false
   seed: 1
-  rebuild_mode: as_run
+  rebuild_mode: as_run      # as in the published runs; use corrected for a new station
   mu: 50.0
   fmin: 0.0
   fmax: 10.0
@@ -342,7 +342,8 @@ crust: {H: [35.0, 0.0], Vp: [6.5, 8.15], Vs: [3.71, 4.52], target: 1}
 `source` is one of `sac_dir` (a folder of SAC files), `gather_file` (a lab
 `_allComp.mat`), `rf_file` (a lab `_RF.mat`), or `public` (a dict with
 `network`, `station`, `starttime`, `endtime`, `cache_dir`, and optional
-magnitude and distance bounds). `params` overrides any value in the table in
+magnitude and distance bounds). The downloaded records are kept in
+`cache_dir/<network>.<station>/`, with the sensor azimuths in their headers. `params` overrides any value in the table in
 Section 6.2. `params` H, Vp, Vs and target are the mask model; `crust` only
 draws the predicted lines. The run writes `<name>_RF.mat`,
 `<name>_RF_filtered.mat`, `<name>_radon.npz`, `<name>_params.json` and four
@@ -389,7 +390,7 @@ value; the parameter record written by the run names every value used.
 | `H` | (31.0, 34.0, 0.0) | km | mask model layer thicknesses |
 | `Vp` | (6.4, 8.1, 8.0) | km/s | mask model P velocities |
 | `Vs` | (3.85, 4.5, 4.3) | km/s | mask model S velocities |
-| `target` | 2 | index | 1-based interface for the mask curve |
+| `target` | 2 | index | 1-based interface for the mask curve; must be the deepest interface of the model |
 | `twin` | (0.0, 20.0) | s | figure time window |
 | `qwin` | (-400.0, 400.0) | s/(s/km)$^2$ | figure curvature window |
 | `decon` | `"mtc"` | none | deconvolution method |
@@ -398,7 +399,7 @@ value; the parameter record written by the run names every value used.
 | `mask_amplitude` | `None` | none | keep `positive`, `negative`, or both (`None`); the sign is read on the SRTFISTA model, or on the starting model for SRTIS |
 | `mask_time_range` | `None` | s | mask time window, or the whole trace (`None`) |
 | `overlap` | 0.75 | fraction | extended-time window overlap |
-| `rebuild_mode` | `"as_run"` | none | `as_run` reproduces the old inverse-FFT indexing; `corrected` is the function default for new work |
+| `rebuild_mode` | `"corrected"` | none | how SRTFISTA models are turned back into receiver functions; `as_run` keeps the indexing slip of the published runs |
 | `filter_twin` | (0.0, 20.0) | s | inversion time window |
 
 Eight values are not in `DEFAULTS`: `station` (the station code, used only to look
@@ -419,8 +420,8 @@ and optionally `wave_service`, `event_service`, `channel`, `minmagnitude`,
 
 `crisprf run` takes the mask model from `params` `H`, `Vp`, `Vs` and `target`;
 the precedence for every option is `params`, then the preset, then `DEFAULTS`. Give `H`, `Vp`
-and `Vs` together and with equal length, and a `target` that names one of the
-layers; an incomplete model is an error. An unknown key in `params` is an error
+and `Vs` together and with equal length, and a `target` that is the deepest
+interface; anything else is an error. An unknown key in `params` is an error
 that names the key. The `crust` key does not change the mask.
 
 ## 6.3 Preparing your waveforms: best practice
@@ -603,11 +604,10 @@ per cent of the Moho.
 ## 8.4 Use a second solver
 
 Run SRTIS and SRTFISTA on the same gather. If only one shows the arrival, say
-so. At CN.ULM, SRTIS with the GJI settings puts its largest trough at the PpSs,
-18.05 s; the 16-18 s window is 52.5 per cent of the Moho and is the edge of
-that 18.05 s trough. SRTIS does not separate the arrival, so it neither
-supports nor excludes a 16 s conversion. A clean SRTIS panel is not evidence
-that the arrival is absent.
+so. At CN.ULM, SRTIS with the GJI settings has a trough at 16.6 s, 2.8 per cent
+of the Moho, but the troughs at 6.8, 9.4 and 18.5 s are larger. SRTIS agrees with
+a conversion near 16 s but does not single it out. One reason is the narrow GJI
+mask: at 16 s it ends at a curvature of 323, and SRTFISTA puts the arrival at 378.
 
 ![SRTIS and SRTFISTA on the same CN.ULM gather, made by notebook 08.](cn_ulm_srtis.png){width=60%}
 
@@ -630,17 +630,19 @@ least-squares model, sparse model and mask are all computed by the package.
 Some settings of the noisy Figure 4 are not given in the paper and were fitted
 to the published page; notebook 00 lists them.
 
-For real data, the Moho conversion at NN.WCN in the BSSA 2024 example is
-published at 4.1 s. The package places it at 4.175 s, within 0.08 s of the
-published pick. The other published single-station figures were not
-reproduced, because their exact inputs or scripts were not available; their
-saved products do not carry the axes or mask settings the figures used.
+For real data, notebooks 02 and 03 reproduce Supplementary Figures 13 and 14 of
+the Mosaic study: the arrival times, the widths and the share of nonzero cells at
+AU.KMBL, MY.KOM, AU.PSA00 and TM.SRDT. Each notebook ends with the comparison and
+stops if a value is out of range. The published single-station figures of the
+other papers were not reproduced, because their exact inputs or scripts were not
+available; their saved products do not carry the axes or mask settings the
+figures used.
 
-## 9.2 Known limits
+# 9.2 Known limits
 
-- **SRTIS does not separate every arrival.** At CN.ULM it puts the largest
-  trough at the PpSs, not at 16 s. It neither supports nor excludes the arrival,
-  so a negative result from SRTIS alone is not evidence that it is absent.
+- **SRTIS does not single out every arrival.** At CN.ULM it has a trough at
+  16.6 s, but three others are larger. A weak or missing arrival in SRTIS alone
+  is not evidence that it is absent.
 - **The curvature is steeper than a flat layer.** At CN.ULM the trough sits at
   about 378 s/(s/km)$^2$, against about 207 for a flat layer at 16 s in the
   reference model. In the gather it is a separate trough at far and middle

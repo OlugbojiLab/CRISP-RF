@@ -26,7 +26,7 @@ The order is always: the caller's value, then the preset, then the default.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields, is_dataclass
 from pathlib import Path
 
 import numpy as np
@@ -95,7 +95,7 @@ DEFAULTS = {
     "mask_amplitude": None,  # KdiagMask has no amplitude test
     "mask_time_range": None,  # KdiagMask has no time window
     "overlap": 0.75,  # deconvolve default, used by every etmt call
-    "rebuild_mode": "as_run",  # the published runs
+    "rebuild_mode": "corrected",  # a preset of a published run sets "as_run"
     "filter_twin": (0.0, 20.0),  # twin, the b3 cut
 }
 
@@ -836,9 +836,13 @@ def _jsonable(value):
         return [_jsonable(v) for v in value]
     if isinstance(value, np.ndarray):
         return value.tolist()
-    if isinstance(value, (np.floating, np.integer)):
+    if isinstance(value, np.generic):
         return value.item()
-    return value
+    if is_dataclass(value) and not isinstance(value, type):
+        return {f.name: _jsonable(getattr(value, f.name)) for f in fields(value)}
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    return str(value)                       # times, paths and the like
 
 
 def _load_config(config):
@@ -911,7 +915,10 @@ def _source_gather(cfg, params, user):
         )
         streams = [r["stream"] for r in records]
         if not streams:
-            raise RuntimeError("no public waveforms were fetched; see the failures list")
+            reasons = sorted({str(f["reason"]) for f in failures})
+            raise RuntimeError(
+                "no public waveforms were fetched: " + ("; ".join(reasons) or "no events found")
+            )
         gather, rejected = gather_from_stream(streams, **pre)
         return "gather", (gather, rejected, failures)
     raise ValueError(
@@ -941,10 +948,10 @@ def _model_from_params(user, params):
             f"{H.size}, {Vp.size}, {Vs.size}"
         )
     target = int(params["target"])
-    if not 1 <= target <= H.size:
+    if target != H.size - 1:
         raise ValueError(
-            f"target {target} is not an interface of a {H.size}-layer model "
-            "(1-based, counting from the top)"
+            f"target {target} is not the deepest interface of a {H.size}-layer model, "
+            f"which is {H.size - 1} (1-based, counting from the top)"
         )
     return {"H": H.tolist(), "Vp": Vp.tolist(), "Vs": Vs.tolist(), "target": target}
 

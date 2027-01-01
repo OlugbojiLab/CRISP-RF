@@ -178,8 +178,8 @@ licences (`matlab/LICENSES.md`).
 - <sub>**Synthetics with known answers.** The short example above returns its trough at 7.83 s, the exact Ps time. Notebook 01's full chain, on a 600-cell curvature grid, places it at 7.70 s, 0.13 s early; its null model stays empty.</sub>
 - <sub>**MATLAB outputs.** The core Radon, mask, solver, migration and deconvolution functions have stored MATLAB R2022a goldens in `python/tests/data`, and `python/tests` compares the Python output with them. `matlab/tests/run_tests.m` runs the same cases in MATLAB and prints the maximum relative error. The tolerances are `1e-10` for the exact linear operators, `1e-6` for FFT-based and iterative steps and `3e-3` for the resampler.</sub>
 - <sub>**The example notebooks.** Notebooks 00-03 and 06-08 run from top to bottom on the bundled data.</sub>
-- <sub>**The Moho time at NN.WCN.** The BSSA 2024 example gives its Ps conversion at 4.1 s; the package places it at 4.175 s, within 0.08 s of the published pick.</sub>
-- <sub>**The other published single-station figures were not reproduced**, because their exact inputs or scripts were not available. Their saved products do not carry the axes or mask settings the figures used.</sub>
+- <sub>**Real stations.** Notebooks 02 and 03 reproduce Supplementary Figures 13 and 14 of the Mosaic study at AU.KMBL, MY.KOM, AU.PSA00 and TM.SRDT, for example 7.35, 7.28 and 7.31 s at the last three. They stop if a value is out of range.</sub>
+- <sub>**The published single-station figures of the other papers were not reproduced**, because their exact inputs or scripts were not available. Their saved products do not carry the axes or mask settings the figures used.</sub>
 
 <sub>Known limits of this release:</sub>
 

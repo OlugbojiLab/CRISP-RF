@@ -7,7 +7,7 @@ You do not need Python, Jupyter or ObsPy on your own machine, only Docker.
 ## Install Docker
 
 - macOS and Windows: install Docker Desktop from https://www.docker.com/products/docker-desktop/
-  and start it. On macOS you can use Colima instead: `colima start`.
+  and start it. On macOS you can use Colima instead; see the memory note below.
 - Linux: install Docker Engine and add your account to the `docker` group, then
   log out and in again.
 
@@ -16,6 +16,22 @@ Check that it works:
 ```bash
 docker run --rm hello-world
 ```
+
+## Give Docker enough memory
+
+The notebooks run one solver per processor core, and each needs up to 1.7 GB of
+memory: about 8 GB with four cores. The usual settings give Docker less,
+and then a notebook stops with `Kernel died` or `BrokenProcessPool`.
+
+- Docker Desktop: Settings, Resources, set Memory to 8 GB or more.
+- Colima starts with 2 GB. Start it with more:
+
+```bash
+colima stop
+colima start --cpu 4 --memory 8
+```
+
+- Linux: Docker uses the memory of the computer; nothing to set.
 
 ## Build the image once
 
@@ -89,8 +105,11 @@ Containers started with `--rm` delete themselves when they stop.
 ## Common errors
 
 **`Cannot connect to the Docker daemon`**
-Docker is not running. Start Docker Desktop, or run `colima start`, then try
-again.
+Docker is not running. Start Docker Desktop, or run
+`colima start --cpu 4 --memory 8`, then try again.
+
+**`Kernel died`, `BrokenProcessPool` or `Killed`**
+Docker ran out of memory. Give it more, as described above.
 
 **`Bind for 127.0.0.1:8888 failed: port is already allocated`**
 Another program uses port 8888. Publish a different host port, for example

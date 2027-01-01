@@ -32,6 +32,8 @@ __all__ = [
     "select_arrival",
     "fetch_waveforms",
     "fetch_waveforms_bulk",
+    "fetch_azimuths",
+    "cache_folder",
     "fetch_station_events",
 ]
 
@@ -333,6 +335,77 @@ def fetch_waveforms(
     return None
 
 
+def fetch_azimuths(client, station: Station, channels=("BH?", "HH?"), location: str = "*"):
+    """Sensor azimuths of the horizontal channels, from the station service.
+
+    Returns a list of ``(location, channel, start, end, azimuth)``, one row per
+    channel epoch. :func:`fetch_station_events` writes the azimuth of each
+    record into its SAC header (``CMPAZ``), where the rotation reads it.
+    """
+    inventory = client.get_stations(
+        network=station.network, station=station.station, location=location,
+        channel=",".join(channels), level="channel",
+    )
+    rows = []
+    for net in inventory:
+        for sta in net:
+            for cha in sta:
+                if cha.azimuth is not None:
+                    rows.append((cha.location_code or "", cha.code, cha.start_date,
+                                 cha.end_date, float(cha.azimuth)))
+    return rows
+
+
+def _azimuth_of(tr, rows):
+    """Azimuth of the channel epoch that holds the middle of ``tr``, or ``None``."""
+    middle = tr.stats.starttime + 0.5 * (tr.stats.endtime - tr.stats.starttime)
+    for loc, code, start, end, azimuth in rows:
+        if (
+            loc == (tr.stats.location or "") and code == tr.stats.channel
+            and (start is None or start <= middle) and (end is None or middle <= end)
+        ):
+            return azimuth
+    return None
+
+
+def _set_azimuths(stream, rows):
+    """Write ``CMPAZ`` into the headers; the numbered channels without one."""
+    from obspy.core.util.attribdict import AttribDict
+
+    unknown = []
+    for tr in stream:
+        if _channel_component(tr) == "Z":
+            continue
+        azimuth = _azimuth_of(tr, rows)
+        if azimuth is not None:
+            if not hasattr(tr.stats, "sac"):
+                tr.stats.sac = AttribDict()
+            tr.stats.sac["cmpaz"] = azimuth
+        elif tr.stats.channel[-1:] in ("1", "2"):
+            unknown.append(tr.stats.channel)
+    return unknown
+
+
+def cache_folder(cache_dir, station: Station, **request):
+    """Folder that holds the cached events of one station and one request.
+
+    It is ``cache_dir/<network>.<station>/<hash>``, where the hash is made from
+    the request (window, phases, channels and so on). Another station, or the
+    same station with another window, therefore never reads these files. The
+    request is written to ``request.json`` in that folder.
+    """
+    import hashlib
+    import json
+    from pathlib import Path
+
+    text = json.dumps(request, sort_keys=True, default=str)
+    digest = hashlib.sha256(text.encode()).hexdigest()[:10]
+    folder = Path(cache_dir) / f"{station.network}.{station.station}" / digest
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "request.json").write_text(text, encoding="utf-8")
+    return folder
+
+
 def fetch_waveforms_bulk(client, requests):
     """Bulk waveform fetch; ``requests`` is a list of ObsPy ``BulkWaveformRequest``."""
     return client.get_waveforms_bulk(requests)
@@ -434,12 +507,15 @@ def fetch_station_events(
     :func:`select_arrival`, and the three-component waveform window is fetched
     around that arrival. At most ``max_workers`` requests run at once, and
     ``max_workers`` is capped at 3. Every event is cached on disk under
-    ``cache_dir/<event>/`` as one SAC file per component plus ``meta.json``; a
-    cached event is read back instead of downloaded, so an interrupted run can
-    be resumed. As in :func:`fetch_waveforms`, one channel family and one
-    location code are kept per event, so a station with both BH and HH, or with
+    ``cache_dir/<network>.<station>/<request>/<event>/`` (:func:`cache_folder`) as
+    one SAC file per component plus ``meta.json``; a cached event is read back
+    instead of downloaded, so an interrupted run can be resumed. As in
+    :func:`fetch_waveforms`, one channel family and one location code are kept per
+    event, so a station with both BH and HH, or with
     locations 00 and 10, yields three traces from one family and one location.
-    The chosen location is recorded in ``meta.json``.
+    The chosen location is recorded in ``meta.json``. The azimuths of the
+    horizontal sensors come from the station service and go into the SAC
+    headers. Channels 1 and 2 without an azimuth are reported as a failure.
 
     Parameters
     ----------
@@ -463,15 +539,17 @@ def fetch_station_events(
     -------
     records : list of dict
         One row per event with a usable three-component stream: ``event``,
-        ``arrival``, ``stream`` and ``cache`` (the folder).
+        ``arrival``, ``stream`` and ``cache`` (the event's folder).
     failures : list of dict
         One row per event that could not be fetched: ``event`` and ``reason``.
     """
     from concurrent.futures import ThreadPoolExecutor, as_completed
-    from pathlib import Path
 
-    cache_dir = Path(cache_dir)
-    cache_dir.mkdir(parents=True, exist_ok=True)
+    cache_dir = cache_folder(
+        cache_dir, station, service=str(getattr(client, "base_url", "")), model=model,
+        phases=list(phases), arrival_rule=arrival_rule, before_s=float(before_s),
+        after_s=float(after_s), channels=list(channels), location=location,
+    )
     workers = max(1, min(3, int(max_workers)))
 
     records = {}
@@ -513,14 +591,34 @@ def fetch_station_events(
         )
         if stream is None:
             return key, event, None, None, "no three-component waveforms"
+        unknown = _set_azimuths(stream, azimuths)
+        if unknown:
+            return key, event, None, None, (
+                "no sensor azimuth in the station metadata for " + ", ".join(unknown)
+            )
         _write_sac_cache(folder, stream, chosen, before_s, str(event.event_id or event.time))
         return key, event, chosen, stream, None
 
+    azimuths = []
     if pending:
+        try:
+            azimuths = fetch_azimuths(client, station, channels, location)
+        except Exception as exc:
+            warnings.warn(
+                f"{station.network}.{station.station}: no sensor azimuths ({exc}); channels N "
+                "and E are taken as 0 and 90 degrees, and channels 1 and 2 are not used",
+                RuntimeWarning,
+                stacklevel=2,
+            )
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            futures = [pool.submit(work, key, event, folder) for key, event, folder in pending]
+            futures = {pool.submit(work, *job): job for job in pending}
             for fut in as_completed(futures):
-                key, event, chosen, stream, reason = fut.result()
+                try:
+                    key, event, chosen, stream, reason = fut.result()
+                except Exception as exc:          # one bad event must not stop the run
+                    key, event, _ = futures[fut]
+                    chosen = stream = None
+                    reason = f"{type(exc).__name__}: {exc}"
                 if reason is not None:
                     failures.append({"event": event, "reason": reason})
                 else:

@@ -6,6 +6,7 @@ network tests hit a public FDSN service and are skipped unless
 """
 
 import os
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -284,7 +285,7 @@ def test_fetch_station_events_writes_a_cache_and_resumes(tmp_path):
         client, sta, [ev], tmp_path, max_workers=3, arrival_rule="first",
     )
     assert failures == [] and len(records) == 1
-    folders = [p for p in tmp_path.iterdir() if p.is_dir()]
+    folders = [p.parent for p in tmp_path.rglob("meta.json")]
     assert len(folders) == 1
     folder = folders[0]
     assert len(list(folder.glob("*.SAC"))) == 3
@@ -318,7 +319,7 @@ def test_fetch_station_events_keeps_one_location_and_resumes(tmp_path):
     stream = records[0]["stream"]
     assert len(stream) == 3
     assert {tr.stats.location for tr in stream} == {"00"}
-    folder = tmp_path / records[0]["cache"].split("/")[-1]
+    folder = Path(records[0]["cache"])
     assert len(list(folder.glob("*.SAC"))) == 3
     meta = (folder / "meta.json").read_text(encoding="utf-8")
     assert '"location": "00"' in meta

@@ -49,6 +49,29 @@ MATLAB reference of the sparse Radon workflow for Ps receiver functions.
 - Tests against MATLAB R2022a goldens in `tests/data`, one file per core
   function.
 
+### Fixed
+
+Found in the review of the release candidate.
+
+- `kdiag_mask` stops if `target` is not the deepest interface of the model. It
+  kept the whole model before. The SRTIS comparison of notebook 08 was affected
+  and has been run again: SRTIS has a trough at 16.6 s, but three are larger.
+- `gather_from_stream` rotates with the true sensor azimuths. It exchanged the
+  horizontals when the first azimuth was the larger number, for example 358 and
+  88 degrees.
+- `fetch_station_events` gets the sensor azimuths from the station service and
+  writes them into the SAC headers. Channels 1 and 2 without one are not used.
+- Events with different sample rates are brought to one sample interval, and the
+  three components are read at the same absolute times.
+- The download cache has one folder per station and request. Two stations that
+  shared a `cache_dir` could read each other's records.
+- `crisprf run` writes its record also when a download fails.
+
+### Changed
+
+- `crisprf run` and `filter_rf` rebuild receiver functions with `corrected` by
+  default. Presets of published runs and the CN.ULM example keep `as_run`.
+
 ### Notes
 
 - With SRTFISTA, the sign test of the mask reads the sparse model. It read the
