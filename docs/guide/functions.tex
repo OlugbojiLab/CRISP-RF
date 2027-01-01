@@ -1,0 +1,67 @@
+\code{bins.distance\_edges} & Bin edges binmin : bindelta : binmax, inclusive of the last edge\\
+\code{bins.bin\_counts} & Number of events in each bin's stacking window\\
+\code{bins.slowness\_at\_edges} & Slowness interpolated to the left bin edges\\
+\code{bins.make\_bins} & Build one station's bin table from distance and slowness\\
+\addlinespace
+\code{decon.deconvolve} & Deconvolve a Ps receiver function with one named method\\
+\code{decon.slepian\_tapers} & Unit-energy Slepian tapers for the multitaper spectra\\
+\code{decon.cosine\_lowpass} & Cosine-squared low-pass in the frequency domain\\
+\code{decon.stack\_overlapping\_bins} & Coherence-weighted stack into overlapping distance bins\\
+\addlinespace
+\code{fetch.open\_client} & ObsPy FDSN client for a public service, with no credentials\\
+\code{fetch.fetch\_station} & Station metadata from the FDSN station service\\
+\code{fetch.fetch\_events} & Catalogue events in a distance annulus around a station\\
+\code{fetch.event\_arrival} & TauP arrivals of P, PKP or Pdiff at a station\\
+\code{fetch.select\_arrival} & The arrival the reference selection keeps\\
+\code{fetch.fetch\_waveforms} & Three-component waveforms in a window you choose; one channel family and one location code\\
+\code{fetch.fetch\_waveforms\_bulk} & Bulk waveform fetch from a list of requests\\
+\addlinespace
+\code{mask.kdiag\_mask} & Diagonal curvature mask around a reference conversion curve\\
+\addlinespace
+\code{radon.parabolic\_kernel} & Row-addressable parabolic Radon kernel\\
+\code{radon.forward} & Forward Radon transform of a frequency-domain model\\
+\code{radon.adjoint} & Matched adjoint, the frequency-domain delay-sum\\
+\code{radon.normal} & Normal operator $A^H A$\\
+\code{radon.least\_squares} & Damped least-squares Radon inverse\\
+\code{radon.forward\_radon\_freq} & Time-domain forward transform that rebuilds receiver functions\\
+\addlinespace
+\code{sparse.srtis} & SRTIS sparse Radon inversion\\
+\code{sparse.srtis\_trace} & Instrumented SRTIS with per-iteration diagnostics\\
+\code{sparse.fista} & SRTFISTA accelerated sparse Radon inversion\\
+\code{sparse.fista\_trace} & Instrumented SRTFISTA with per-iteration diagnostics\\
+\code{sparse.shrink\_tdsrt} & Unmasked SRTIS shrink step\\
+\code{sparse.shrink\_tdsrt\_mask} & Masked SRTIS shrink step\\
+\code{sparse.pick\_trough\_by\_penalty} & Mask, rebuild, stack and pick a trough over a list of models (also lambda\_scan)\\
+\addlinespace
+\code{migrate.migrate\_and\_stack\_rf} & Moveout-correct every trace to zero slowness, then stack\\
+\code{migrate.pws\_stack} & Phase-weighted stack\\
+\code{migrate.mig\_pws} & Moveout-correct raw and filtered receiver functions, then phase-weight\\
+\addlinespace
+\code{synth.synth\_rf} & Ray-theory Ps receiver functions with exact moveout\\
+\code{synth.gji\_noise} & Band-limited noise following the noise model of the method paper\\
+\code{synth.gauss} & Gaussian band-pass weight\\
+\addlinespace
+\code{times.get\_q\_t} & Moveout curvature and intercept time per interface\\
+\code{times.travel\_times\_appx} & Ps, PpPs and PpSs travel times from one interface\\
+\code{times.calculate\_arrival\_times} & Absolute and relative travel times from ObsPy TauP\\
+\code{times.rayp\_to\_epi\_dist} & Convert between ray parameter and epicentral distance\\
+\code{times.depth\_conversion} & Linear time-to-depth conversion below a crust\\
+\addlinespace
+\code{preprocess.detrend\_traces} & Remove a best-fit line and the mean\\
+\code{preprocess.resample} & Resample a samples-by-events block\\
+\code{preprocess.highpass} & Zero-phase high-pass filter\\
+\code{preprocess.snr} & Signal-to-noise ratio of one trace\\
+\code{preprocess.shift\_window} & Cut the noise and signal windows around the P time\\
+\code{preprocess.rotate\_zne\_to\_zrt} & Rotate north and east to radial and transverse\\
+\code{preprocess.rotate\_psv} & Rotate Z-R to P-SV at each event's slowness\\
+\code{preprocess.rotate\_lqt} & Rotate Z-R to L-Q by the P incidence angle\\
+\code{preprocess.select} & Indices kept by the back-azimuth, distance and SNR selection\\
+\code{preprocess.read\_allcomp} & Read a lab three-component gather\\
+\code{preprocess.write\_allcomp} & Write a lab three-component gather\\
+\addlinespace
+\code{plot.wiggle\_plot} & Receiver-function gather by ray parameter, blue positive up\\
+\code{plot.gather\_figure} & Gather and stack in the layout of the method paper, with predicted-phase lines\\
+\code{plot.radon\_image} & Radon image on intercept time and curvature, with the mask outline\\
+\code{plot.stack\_panel} & Stack panel with positive blue and negative red\\
+\addlinespace
+\code{presets.get\_preset} & One paper's recorded parameter choices and their evidence\\

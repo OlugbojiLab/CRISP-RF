@@ -1170,9 +1170,12 @@ def run(config, crust=None) -> RunResult:
     fig.savefig(figures["radon"], dpi=120)
     plt.close(fig)
 
-    fig, ax = plt.subplots(figsize=(6.5, 3.2))
-    plot.stack_panel(filtered.t, filtered.filtered_stack, ax=ax, t_window=params["twin"],
-                     title="filtered stack")
+    fig, axes = plt.subplots(2, 1, figsize=(6.5, 5.6), constrained_layout=True)
+    plot.stack_panel(filtered.t, filtered.filtered_stack, ax=axes[0], t_window=params["twin"],
+                     xlabel="Intercept time (s)", title="Moveout-corrected stack")
+    plot.stack_panel(filtered.t, filtered.pws, ax=axes[1], t_window=params["twin"],
+                     xlabel="Intercept time (s)",
+                     title="Moveout-corrected, phase-weighted stack")
     figures["stack"] = str(out / f"{name}_stack.png")
     fig.savefig(figures["stack"], dpi=120)
     plt.close(fig)

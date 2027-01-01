@@ -29,7 +29,8 @@ model. Positive amplitudes are blue.*
 | `matlab/` | the MATLAB reference implementation (lab code GPL-3.0-or-later): functions, the station workflow, the paper figure script, the third-party files each example needs, and regression tests against stored goldens. |
 | `python/examples/` | seven notebooks, from a synthetic with a known answer to raw waveforms, and a rebuild of the published Figures 3, 4 and S7. |
 | `python/docs/gji2023_figures_3_and_4.pdf` | a printable copy of the three rebuilt figures. |
-| `docs/CRISP-RF_user_guide.pdf` | the user guide: the method, a worked example, how to choose the mask and solver settings, how to read the figures, checks and limits, function reference and troubleshooting. |
+| `docs/CRISP-RF_user_guide.pdf` | the user guide: the method, a worked example, how to choose the mask and solver settings, how to read the figures, checks and limits, frequently asked questions, function reference and troubleshooting. |
+| `docs/guide/` | the LaTeX source of the user guide and its build script. |
 | `docs/` | the figures used by this README and the user guide. |
 | `Dockerfile` | a ready-made environment with Python, the package, JupyterLab, the notebooks and the tests, for users who do not want to install anything but Docker. See `docs/docker.md`. |
 
