@@ -9,18 +9,9 @@ function [ horRad, horTrans ] = rotateWaveforms( horN, horE, cmpazNE, BAZ)
 
 degTol = 5; % sometimes orientations are just a few degrees off - ignore then
 
-% check orthogonality or right handedness ...
-if(abs(cosd( cmpazNE(2) - cmpazNE(1) ))>1e-6 || ...
-        abs(sind(cmpazNE(2) - cmpazNE(1))-1)>1e-6)
-    
-        angNE = abs( cmpazNE(2) - cmpazNE(1) );
-        isLessTolerance = (angNE <= degTol) || (mod(angNe,90) <= degTol);
-        
-        if isLessTolerance
-            disp('Not orthogonal, but within tolerance of 5 deg')
-        else
-            error('Horizontal components are not orthogonal and right-handed - 5 deg Tolerance!')
-        end
+% the second sensor must point 90 degrees clockwise from the first
+if abs(mod(cmpazNE(2) - cmpazNE(1), 360) - 90) > degTol
+    error('crisprf:azimuth', 'Horizontal components are not orthogonal and right-handed - 5 deg Tolerance!')
 end
 
 k = wrapTo360(BAZ+180-cmpazNE(1));

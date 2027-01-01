@@ -1,6 +1,6 @@
 function [R, T] = srtisTrace(d, dt, rayP, P, Kmask, keep)
-% Instrumented copy of lib/srtis.m (= GJI sparse_inverse_radon_data.m, SRTIS, without plotting). The algorithm is
-% unchanged line for line; it only records diagnostics. d: nt x np.  keep: iterations whose models are stored.
+% SRTIS that also records the misfit and the nonzero cells at each iteration. Same algorithm as srtis.m.
+% Used for Supplementary Figure 13 of the Mosaic study. d: nt x np.  keep: iterations whose models are stored.
 % T.res(k)   ||d - L m_k|| / ||d||  (time domain, all traces), k = 0 is m0
 % T.l1(k)    ||m_k||_1 ;  T.nnz(k) fraction of nonzero coefficients ;  T.thr(k) threshold applied at step k
 % T.mk{j}    model after iteration keep(j) (before the final masked step)

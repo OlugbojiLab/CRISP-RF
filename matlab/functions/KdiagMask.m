@@ -1,5 +1,11 @@
 function [Kmask, qps_q] = KdiagMask(M, taus, qs, H, Vp, Vs, target)
+%KDIAGMASK The symmetric diagonal mask of GJI 2023, 50 either side of the Ps curve.
+% Python: crisprf.kdiag_mask. Used for Supplementary Figure 13 of the Mosaic study.
 % Author: Tolulope Olugboji
+if target ~= numel(H) - 1
+    error('crisprf:target', ['target must be the deepest interface of the model: the mask curve is ' ...
+          'made by moving it, and any other target would keep the whole model']);
+end
 nn = 100;
 hbot = linspace(20, 200, nn);
 tps_umd = zeros(nn,1);

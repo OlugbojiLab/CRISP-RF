@@ -1,5 +1,7 @@
 function [time, binvals,radRF,transRF, varR, varT] = ...
     MTCRF(RR,TT,ZZ, NN, Dt, Fcut, binparams, dist,rayp, isplot)
+%MTCRF Receiver functions by multitaper correlation, one taper window per record.
+% Python: crisprf.deconvolve(..., method="mtc").
 % Author: Tolulope Olugboji
 % define stack parameters from input
 

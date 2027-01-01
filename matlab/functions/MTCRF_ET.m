@@ -1,5 +1,7 @@
 function [time, binvals, radRF, transRF, varR, varT] = ...
     MTCRF_ET(RR, TT, ZZ, NN, Dt, Fcut, binparams, dist, rayp, taperWin, olap)
+%MTCRF_ET Receiver functions by multitaper correlation with overlapping taper windows.
+% Python: crisprf.deconvolve(..., method="etmt").
 
 
 % get binning parameters

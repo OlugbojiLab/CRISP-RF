@@ -171,16 +171,16 @@ for kstep = 1:maxiter
     
     %%%%% bottom left: stack filtered RF %%%%%
     subplot(10,10,91:94);
-    jbfill(taus, max(filteredRF_stack, 0), zeros(1, length(taus)), [0 0 1],'k', 1, 1.0);
-    jbfill(taus, min(filteredRF_stack, 0), zeros(1, length(taus)), [1 0 0],'k', 1, 1.0);
+    crisprf_fillbetween(taus, max(filteredRF_stack, 0), zeros(1, length(taus)), [0 0 1]);
+    crisprf_fillbetween(taus, min(filteredRF_stack, 0), zeros(1, length(taus)), [1 0 0]);
     xlim(twin);
     ylim([-1 1]);
     xlabel('Time (s)','FontSize', 20);
     
     %%%%% bottom right: stack raw RF %%%%%
     subplot(10,10,97:100);
-    jbfill(taus, max(rawRF_stack, 0), zeros(1, length(taus)), [0 0 1],'k', 1, 1.0);
-    jbfill(taus, min(rawRF_stack, 0), zeros(1, length(taus)), [1 0 0],'k', 1, 1.0);
+    crisprf_fillbetween(taus, max(rawRF_stack, 0), zeros(1, length(taus)), [0 0 1]);
+    crisprf_fillbetween(taus, min(rawRF_stack, 0), zeros(1, length(taus)), [1 0 0]);
     xlim(twin);
     ylim([-1 1]);
     xlabel('Time (s)','FontSize', 20)

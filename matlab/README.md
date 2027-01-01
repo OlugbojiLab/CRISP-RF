@@ -16,6 +16,7 @@ call. Tested with MATLAB R2022a (9.12.0.1927505) on macOS.
 |---|---|
 | `functions/` | lab-written functions: preprocessing, deconvolution, masks, SRTIS/SRTFISTA solvers, migration, plotting helpers, and the `crisprf_*` replacements for the CREWES routines |
 | `workflow/` | the a0 → a1 → b1 → b2 → b3 station workflow and its wrapper |
+| `examples/` | the MATLAB twins of Python notebooks 01, 02 and 03 (Supplementary Figures 12 to 15 of the Mosaic study) |
 | `figures/` | figure scripts from the papers |
 | `third_party/<source>/` | third-party files, unchanged, with a `NOTE.md` giving the licence; see `LICENSES.md` |
 | `tests/` | `run_tests.m`, `dependency_check.m`, and the stored goldens in `tests/data/` |
@@ -33,6 +34,9 @@ MATLAB source of each Python module, so a reader can compare the two.
 | the bin section of `MTCRF_ET.m` | `crisprf.bins` |
 | `functions/KdiagMask.m`, `KdiagMask2.m` | `crisprf.mask` |
 | `functions/sparse_inverse_radon_*.m`, `srtis*.m`, `fistaTrace.m` | `crisprf.sparse` |
+| `functions/pick_trough_by_penalty.m` | `crisprf.sparse` |
+| `functions/synthRF.m`, `gjiNoise.m` | `crisprf.synth` |
+| `functions/width_along_streak.m`, `fit_crust_from_multiples.m` | the same names in notebooks 02 and 03 |
 | `functions/migrateAndStackRF.m`, `pws_stack.m`, `migPWS.m` | `crisprf.migrate` |
 
 Two example notebooks are new in the Python package: notebook 00 rebuilds the
@@ -49,7 +53,8 @@ MATLAB R2022a or later. Toolboxes used (from
 - Wavelet Toolbox (`wthresh`)
 - Statistics and Machine Learning Toolbox (`nanmedian`)
 - Mapping Toolbox (`deg2km`)
-- Parallel Computing Toolbox (only the parallel branch of jLab `sleptap`)
+- Parallel Computing Toolbox (the parallel branch of jLab `sleptap`, and optional
+  in two of the examples)
 
 The static checker also reports Deep Learning Toolbox, Robust Control Toolbox
 and Polyspace Bug Finder; no call to a function from those products exists in
@@ -77,6 +82,28 @@ made by SeismicLab's own `forward_radon_freq` (`tests/data/seismiclab_forward_*.
 `1e-12`). The SeismicLab file itself is not shipped: the upstream repository
 (msacchi/SeismicLab, checked 2026-12-27) has no licence file, so the MIT
 statement in its file headers is all the licence text there is.
+
+## Running the examples
+
+Each script reads the data of its Python twin in `../python/examples/data/`,
+calls only functions of this tree, draws one figure into `examples/out/`, and
+ends with a table that compares the result with the study. It stops with an
+error if a value is out of range.
+
+| script | what it shows | time |
+|---|---|---|
+| `example_01_synthetic_70km_thin_crust.m` | a 70-km discontinuity and a null model, at 20 penalties and in ten noise draws | about 50 minutes |
+| `example_02_srtis_step_by_step_KMBL.m` | one station with SRTIS and with SRTFISTA | about 5 minutes |
+| `example_03_shallow_real_KOM_PSA00_SRDT.m` | a negative arrival near 70 km at three stations | about 35 minutes |
+
+```
+matlab -batch "run('examples/example_02_srtis_step_by_step_KMBL.m')"
+```
+
+Scripts 01 and 03 run four fits at the same time if the Parallel Computing
+Toolbox is installed, and one by one if it is not. Change `workers` at the top.
+Each fit needs up to 5 GB of memory. The names start with `example_` because
+MATLAB cannot run a script whose name starts with a digit.
 
 ## Running the station workflow
 
@@ -110,7 +137,7 @@ and taper they build are part of `crisprf_tshift`.
    warning and the inverse FFT runs on `L + 1` points instead of `L`. The Radon
    models are not affected. The rebuilt receiver functions are, and the effect
    grows with time into the trace (largest difference at any one sample 0.48 of
-   the corrected peak, 0.53 of the as-run peak, on the stored 70-km synthetic). The lab function
+   the corrected peak, 0.53 of the `as_run` peak, on the stored 70-km synthetic). The lab function
    `functions/forward_radon_freq.m` takes an optional last argument `mode`:
    `'corrected'` (default) pads to `4*2^nextpow2(nt)` and mirrors in a separate
    loop, following SeismicLab's current `forward_radon_freq` (M.D. Sacchi, MIT

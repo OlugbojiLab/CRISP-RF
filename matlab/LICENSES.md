@@ -13,15 +13,10 @@ licence statement, says so. Full licence texts: GPL-3.0
 | `jlab/squared.m` | jLab (J.M. Lilly) | MIT (jLab v1.7.3) | Lilly, J.M., jLab | leaf helper of `sleptap` |
 | `sacchi/radon3d_forward.m` | SAIG, M.D. Sacchi | GPL-3.0 or later (header) | Hampson (1986), J. CSEG 22, 44–55; Sacchi, SeismicLab | forward Radon operator used by SRTIS |
 | `sacchi/radon3d_forward_adjoint.m` | SAIG, M.D. Sacchi | none stated in the file; same SAIG code family as `radon3d_forward.m`, treated as GPL-3.0 or later | Hampson (1986); Sacchi, SeismicLab | adjoint operator used by SRTFISTA |
-| `sacchi/forward_radon_freq_umd.m` | SAIG, M.D. Sacchi | GPL-3.0 or later (header) | Hampson (1986); Sacchi, SeismicLab | as-run forward used by the Fig. 3 example and the forward golden |
+| `sacchi/forward_radon_freq_umd.m` | SAIG, M.D. Sacchi | GPL-3.0 or later (header) | Hampson (1986); Sacchi, SeismicLab | older forward used by the Fig. 3 example and the forward golden |
 | `sacchi/seismic.m` | SAIG, M.D. Sacchi | GPL-3.0 or later (header) | Sacchi, SeismicLab | blue-white-red colour map in Radon plots |
 | `other/Matlab_TauP.m` | wrapper around TauP | none stated in the file; TauP is LGPL-3.0 | Crotwell, Owens & Ritsema (1999), TauP | event/phase matching in preprocessing |
 | `other/irisFetch.m` | IRIS DMC | none stated in the file | IRIS DMC irisFetch | SAC/station download (Java class) |
-| `other/readsac.m` | SAC/LLNL lineage | none stated in the file | SAC manual, LLNL | reads SAC files in preprocessing |
-| `other/psvrotate.m` | lab/third party | none stated in the file | Rondenay (2009), Eq. 3 | P-SV rotation in preprocessing |
-| `other/lqtrotate.m` | lab/third party | none stated in the file | Rondenay (2009), Eq. 3 | LQT rotation in preprocessing |
-| `other/f_pws.m` | Vilhelm, Fischer, Alexa & Valenta (2022) | none stated in the file | Schimmel & Paulssen (1997), GJI 130, 497–505 | phase-weighted stack in `RFWigglePlot` |
-| `other/jbfill.m` | MATLAB File Exchange lineage | none stated in the file | none in file | filled positive/negative wiggles |
 
 ## Replaced, not shipped
 
@@ -31,6 +26,13 @@ padpow2 stat`) are not in this tree. Their behaviour is reproduced by the
 CREWES header forbids redistribution and translation. The replacements match
 the reference output to machine precision, except the resampler, which is a
 general interpolator and differs by about 0.26 % (see `tests/run_tests.m`).
+
+Five files that stated no licence are also replaced. `readsac`, `psvrotate` and
+`lqtrotate` in `functions/` have the same names and arguments as the old files;
+`crisprf_pws` replaces `f_pws`, and `crisprf_fillbetween` replaces `jbfill`. They
+were written from the SAC manual and the published equations, and give the same
+numbers, except the SV trace of `psvrotate`: the old file divided one term by the
+vertical slowness of P where the equation has that of S.
 
 ## Used to make goldens, not shipped
 

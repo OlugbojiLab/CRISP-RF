@@ -240,6 +240,65 @@ check('crisprf_padpow2 cases', double(~pad_ok), 0);
 y_spl = crisprf_resample(c.t_old, c.y_old, c.t_new, 'spline');
 check('crisprf_resample spline (0.3 % allowed)', relmax(y_spl, c.y_ref), 3e-3);
 
+% --------------------------------------- the functions of the Mosaic study
+g = load(fullfile(data, 'synth70_KdiagMask2_negative.mat'));
+K = KdiagMask2(g.M, g.taus, g.qs, g.H, g.Vp, g.Vs, g.target, g.time_range, 'negative');
+check('KdiagMask2 negative', relmax(K, g.Kmask), 0);
+
+g = load(fullfile(data, 'synth70_synthRF.mat'));
+tx = synthRF(g.H, g.Vp, g.Vs, g.amp, g.rayP, g.t, g.sigma);
+check('synthRF', relmax(g.scale * tx, g.tx), 1e-12);
+
+g = load(fullfile(data, 'synth70_pick_trough_by_penalty.mat'));
+model = struct('H', [2.8 14.83 13.18 120 0], 'Vp', [5 6.10 6.50 6.90 8.15], ...
+               'Vs', [2.85 3.53 3.71 3.93 4.52], 'target', 4);
+m = g.results{3}; t = 6.025 + (0:size(m, 1)-1) * g.dt;
+S = pick_trough_by_penalty({m}, g.results{1}, t, g.dt, g.rayP, g.qs, model, g.tPub, g.win);
+check('pick_trough_by_penalty stack', relmax(S.stack, g.S.stack), 1e-8);
+check('pick_trough_by_penalty time', abs(S.tk - g.S.tk), 1e-9);
+
+q = linspace(-800, 800, 600); t = 6 + (0:1160) * 0.025; p2 = 0.004;
+[TT, QQ] = ndgrid(t, q);
+ridge = exp(-((TT + (QQ - 100) * p2 - 12) / 0.3).^2 - ((QQ - 100) / 120).^2);
+w = width_along_streak(ridge, t, q, [12 100], p2);
+check('width_along_streak, known Gaussian', abs(w - 2*120*sqrt(log(2))), 5);
+
+% -------------------------------------------- rotations and the SAC reader
+g = load(fullfile(data, 'wave_lqt.mat'));
+[L, Q] = lqtrotate(g.pr_Z, g.pr_R, g.pr_T, g.pr_rayp, g.pr_pvel);
+check('lqtrotate L', relmax(L, g.pr_L), 1e-12);
+check('lqtrotate Q', relmax(Q, g.pr_Q), 1e-12);
+[P, SV] = psvrotate([1; 0], [0; 1], [0; 0], 0, 7.5, 7.5/1.7);
+check('psvrotate at vertical incidence', max(abs([P - [0.5; 0]; SV - [0; 0.5]])), 1e-12);
+
+header = -12345 * ones(70, 1); header([1 53 58]) = [0.025 33.25 88.5];
+numbers = -12345 * ones(40, 1); numbers([7 10 16 36]) = [6 50 1 1];
+samples = single(randn(50, 1)); sacFile = [tempname '.sac'];
+for order = {'ieee-le', 'ieee-be'}
+    fid = fopen(sacFile, 'w', order{1});
+    fwrite(fid, header, 'single'); fwrite(fid, numbers, 'int32');
+    fwrite(fid, [sprintf('%-8s', 'ABCD') repmat('-12345  ', 1, 23)], 'char');
+    fwrite(fid, samples, 'single'); fclose(fid);
+    s = readsac(sacFile);
+    bad = ~isequal(single(s.DATA1), samples) || s.NPTS ~= 50 || s.CMPAZ ~= 88.5 ...
+        || s.BAZ ~= 33.25 || ~isnan(s.MAG) || ~strcmp(s.KSTNM, 'ABCD') || ~isempty(s.KEVNM);
+    check(['readsac ' order{1}], double(bad), 0);
+end
+delete(sacFile);
+
+mustFail = {@() KdiagMask(zeros(3, 4), 6:9, 1:3, [31 34 0], [6.4 8.1 8], [3.85 4.5 4.3], 1)
+            @() KdiagMask2(zeros(3, 4), 6:9, 1:3, [31 34 0], [6.4 8.1 8], [3.85 4.5 4.3], 1, [6 35], 'both')
+            @() rotateWaveforms([1 2], [3 4], [90 0], 30)
+            @() rotateWaveforms([1 2], [3 4], [0 60], 30)};
+for j = 1:numel(mustFail)
+    stopped = 1; try, mustFail{j}(); stopped = 0; catch, end
+    check(['stops: ' extractBefore(extractAfter(func2str(mustFail{j}), '@()'), '(')], 1 - stopped, 0);
+end
+[r, tr] = rotateWaveforms([1 2], [3 4], [358 88], 30);
+k = 30 + 180 - 358;
+check('rotateWaveforms, sensor at 358 and 88', max(abs([r - (cosd(k)*[1 2] + sind(k)*[3 4]), ...
+      tr - (-sind(k)*[1 2] + cosd(k)*[3 4])])), 1e-12);
+
 % ------------------------------------------------------------------ summary
 fprintf('\n=== %d failure(s) ===\n', TESTFAILS);
 if TESTFAILS > 0

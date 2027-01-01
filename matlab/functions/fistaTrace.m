@@ -1,6 +1,6 @@
 function [m, T] = fistaTrace(d, dt, rayP, q, flow, fhigh, lam, mu, maxiter, keep, seed)
-% Instrumented copy of the as-run sparse_inverse_radon_fista.m (SRTFISTA; global run). Algorithm unchanged; records
-% diagnostics only. rng(seed) fixes the power-iteration start (the original uses rand without a seed).
+% SRTFISTA that also records the misfit and the nonzero cells at each iteration. Same algorithm as
+% sparse_inverse_radon_fista.m. Used for Supplementary Figures 12 and 13 of the Mosaic study. rng(seed) fixes the power-iteration start (the original uses rand without a seed).
 N = 2; [nt, np] = size(d); nq = numel(q); nfft = 2*(2^nextpow2(nt)); D = fft(d, nfft, 1); M0 = zeros(nfft, nq); i = sqrt(-1);
 ilow = max(floor(flow*dt*nfft)+1, 2); ihigh = min(floor(fhigh*dt*nfft)+1, floor(nfft/2)+1);
 LLL = zeros(nfft, np, nq);

@@ -40,7 +40,7 @@ RR = R(:,it:endt);
 if pws
     RR_forStack = RR;
     RR_forStack(any(isnan(RR_forStack), 2), :) = [];
-    [stackR, ~] = f_pws(RR_forStack', 3); stackR = stackR'; % phase weighted stack
+    [stackR, ~] = crisprf_pws(RR_forStack', 3); stackR = stackR'; % phase weighted stack
 else
     stackR = sum(RR,  1, 'omitnan'); % linear stack
 end
@@ -78,8 +78,8 @@ for iY = 1:nY % plot from top to bottom
         ymin = yLev + min(Rn);
     end
     
-    jbfill(Tn, max(Rn+yLev, yLev), yVec, [0 0 1],'k', 1, 1.0);
-    jbfill(Tn, min(Rn+yLev, yLev), yVec, [1 0 0],'k', 1, 1.0);
+    crisprf_fillbetween(Tn, max(Rn+yLev, yLev), yVec, [0 0 1]);
+    crisprf_fillbetween(Tn, min(Rn+yLev, yLev), yVec, [1 0 0]);
     
 end
 
@@ -111,8 +111,8 @@ if singlePlot
     Rn = stackR / max(abs(stackR));
     Rn = Rn - mean(Rn);
     yVec = zeros(1, sizeT);
-    jbfill(Tn, max(Rn, 0), yVec, [0 0 1],'k', 1, 1.0);
-    jbfill(Tn, min(Rn, 0), yVec, [1 0 0],'k', 1, 1.0);
+    crisprf_fillbetween(Tn, max(Rn, 0), yVec, [0 0 1]);
+    crisprf_fillbetween(Tn, min(Rn, 0), yVec, [1 0 0]);
 
     xlim([tStart tEnd]);
     ylim([-1 1]);
