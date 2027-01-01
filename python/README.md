@@ -82,13 +82,13 @@ through every step and states the equations.
 
 | module | contents | MATLAB reference |
 |---|---|---|
-| `crisprf.decon` | `deconvolve`, `DeconResult`, `slepian_tapers`, `cosine_lowpass`, `stack_overlapping_bins`; methods `mtc`, `mtc_kmbl`, `etmt`, `etmt_damped`, `mtc_damped` and the single-event cores | `MTCRF`, `MTCRF_se`, `MTCRF_ET`, `MTCRF_ET_se`, the damped copies, `costaper`, `stackwithovlpRFs` |
+| `crisprf.decon` | `deconvolve`, `DeconResult`, `slepian_tapers`, `cosine_lowpass`, `stack_overlapping_bins`; methods `mtc`, `mtc_p4_k3`, `etmt`, `etmt_damped`, `mtc_damped` and the single-event cores | `MTCRF`, `MTCRF_se`, `MTCRF_ET`, `MTCRF_ET_se`, the damped copies, `costaper`, `stackwithovlpRFs` |
 | `crisprf.preprocess` | `Gather`, `detrend_traces`, `resample`, `highpass`, `snr`, `shift_window`, `rotate_zne_to_zrt`, `rotate_psv`, `rotate_lqt`, `select`, `read_allcomp`, `write_allcomp` | `sac2matv3`, `dataresample`, `shftwndo`, `rotateWaveforms`, `psvrotate`, `lqtrotate` |
 | `crisprf.fetch` | `open_client`, `fetch_station`, `fetch_events`, `event_arrival`, `select_arrival`, `fetch_waveforms`, `fetch_waveforms_bulk` | `getEqData`, `matchEvents`, `fetchSingleStaData` (ObsPy replaces `irisFetch`) |
 | `crisprf.bins` | `BinTable`, `distance_edges`, `bin_counts`, `slowness_at_edges`, `make_bins` | the bin section of `MTCRF_ET.m` |
 | `crisprf.mask` | `kdiag_mask`, one diagonal-band mask with a band parameter | `KdiagMask`, `KdiagMask2` |
 | `crisprf.radon` | `parabolic_kernel`, `forward`, `adjoint`, `normal`, `least_squares`, `forward_radon_freq` | `radon3d_forward`, `radon3d_pinv`, `forward_radon_freq_umd` |
-| `crisprf.sparse` | `srtis`, `srtis_trace`, `fista` (SRTFISTA), `fista_trace`, `shrink_tdsrt`, `shrink_tdsrt_mask`, `lambda_scan` | `sparse_inverse_radon_data`, `sparse_inverse_radon_fista`, `lambdaScan` |
+| `crisprf.sparse` | `srtis`, `srtis_trace`, `fista` (SRTFISTA), `fista_trace`, `shrink_tdsrt`, `shrink_tdsrt_mask`, `pick_trough_by_penalty` | `sparse_inverse_radon_data`, `sparse_inverse_radon_fista`, `pick_trough_by_penalty` |
 | `crisprf.migrate` | `migrate_and_stack_rf`, `pws_stack`, `mig_pws` | `migrateAndStackRF`, `pws_stack`, `migPWS` |
 | `crisprf.synth` | `synth_rf`, `gji_noise`, `gauss` | `synthRF`, `gjiNoise`, `gauss` |
 | `crisprf.times` | `get_q_t`, `travel_times_appx`, `calculate_arrival_times`, `rayp_to_epi_dist`, `depth_conversion` | `get_q_t`, `travelTimesAppx`, `calculateArrivalTimes`, `raypToEpiDist` |
@@ -136,20 +136,20 @@ Trough times in the two modes, from the notebooks:
 |---|---|---|
 | AU.KMBL, migrated stack, SRTFISTA penalty 0.8 | 12.45 s | 12.575 s |
 | AU.KMBL, migrated stack, SRTFISTA penalty 1.4 | 12.475 s | 12.55 s |
-| MY.KOM | 7.25 s | 7.35 s |
-| AU.PSA00 | 7.10 s | 7.33 s |
-| TM.SRDT | 7.33 s | 7.38 s |
+| MY.KOM, penalty 0.9 | 7.350 s | 7.350 s |
+| AU.PSA00, penalty 0.9 | 7.275 s | 7.325 s |
+| TM.SRDT, penalty 1.0 | 7.308 s | 7.326 s |
 
 ## Deconvolution methods
 
 `deconvolve` takes one method per call and returns the stacked receiver
 functions, their time axis and the per-bin records. The methods are the ones
-that made published or as-run products, each with its own test:
+that made the published receiver functions, and damped variants, each with its own test:
 
 | method | what it is |
 |---|---|
 | `mtc` | standard moving-window multitaper correlation, `P = 2.5`, `K = 2` |
-| `mtc_kmbl` | the `MTCRF` copy with `P = 4`, `K = 3` used for the KMBL example |
+| `mtc_p4_k3` | the same with `P = 4`, `K = 3`; no paper setting uses it |
 | `etmt` | extended-time multitaper correlation, overlapping taper windows |
 | `etmt_damped` | `etmt` with the noise power added to the denominator |
 | `mtc_damped` | standard method with the damping of the lab's original C++ code |
@@ -168,7 +168,8 @@ signal power and therefore depends on the units of the data.
 - The published single-station examples need station data that is not bundled.
   The notebooks use cut-down gathers that keep the same processing chain.
 - `crisprf.presets` records each paper's mask, solver and deconvolution choice
-  with its evidence. It does not harmonise them.
+  with its evidence. It does not harmonise them. Where a paper leaves a setting
+  open, the run stops and names it.
 
 ## Citation
 
@@ -182,8 +183,8 @@ See `CITATION.cff`. The method paper is:
 Five more papers use CRISP-RF: BSSA 2024 (doi:10.1785/0120230254), JGR Solid
 Earth 2024 (doi:10.1029/2024JB028781), G-Cubed 2025 (doi:10.1029/2025GC012315),
 Tectonophysics 2025 (doi:10.1016/j.tecto.2025.230775), and *The Mosaic
-Architecture of Continental Lithosphere* (in review at Nature Communications,
-2026). The README at the top of the repository gives the full references.
+Architecture of Continental Lithosphere* (Olugboji, Legre, Carr, Sudholz &
+Waszek, in review at Nature Communications). The README at the top of the repository gives the full references.
 
 ## Licence
 

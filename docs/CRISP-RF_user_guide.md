@@ -272,7 +272,7 @@ rebuilt from.
 ![The sparse SRTFISTA model after the mask at penalty 1.0, made by notebook 08. Green lines are the edges of the mask band.](cn_ulm_sparse.png){width=60%}
 
 The filtered stack has its largest trough between 16.20 and 16.27 s at every
-penalty from 0.8 to 1.3. The trough is 1.9 to 5.0 per cent of the input Moho,
+penalty from 0.8 to 1.3. The trough is 1.9 to 5.1 per cent of the input Moho,
 largest at the smallest penalty. The 18-20 s window, where PpSs sits in the input, is empty
 after the mask.
 
@@ -395,13 +395,14 @@ value; the parameter record written by the run names every value used.
 | `decon` | `"mtc"` | none | deconvolution method |
 | `solver` | `"srtis"` | none | Radon solver |
 | `mask_band` | (-50.0, 50.0) | s/(s/km)$^2$ | mask band around the reference curve |
-| `mask_amplitude` | `None` | none | keep `positive`, `negative`, or both (`None`) |
+| `mask_amplitude` | `None` | none | keep `positive`, `negative`, or both (`None`); the sign is read on the SRTFISTA model, or on the starting model for SRTIS |
 | `mask_time_range` | `None` | s | mask time window, or the whole trace (`None`) |
 | `overlap` | 0.75 | fraction | extended-time window overlap |
 | `rebuild_mode` | `"as_run"` | none | `as_run` reproduces the old inverse-FFT indexing; `corrected` is the function default for new work |
 | `filter_twin` | (0.0, 20.0) | s | inversion time window |
 
-Seven values are not in `DEFAULTS`: `lam` (the SRTFISTA penalty, required when
+Eight values are not in `DEFAULTS`: `station` (the station code, used only to look
+up the penalty in a preset that lists one per station), `lam` (the SRTFISTA penalty, required when
 `solver` is `srtfista`), `lam_frac` (the penalty as a fraction of the data,
 `lam = lam_frac * max|A^T d|`; off by default, overrides a preset's `lam` and
 cannot be given with `lam`), `decon_window` (the extended-time taper window, s),
@@ -417,7 +418,7 @@ and optionally `wave_service`, `event_service`, `channel`, `minmagnitude`,
 `before_s` and `after_s`.
 
 `crisprf run` takes the mask model from `params` `H`, `Vp`, `Vs` and `target`;
-the precedence is `params`, then the preset, then `DEFAULTS`. Give `H`, `Vp`
+the precedence for every option is `params`, then the preset, then `DEFAULTS`. Give `H`, `Vp`
 and `Vs` together and with equal length, and a `target` that names one of the
 layers; an incomplete model is an error. An unknown key in `params` is an error
 that names the key. The `crust` key does not change the mask.
@@ -651,7 +652,7 @@ saved products do not carry the axes or mask settings the figures used.
   a synthetic with a conversion of 5 per cent of P (14.3 per cent of the Moho)
   shows that both methods can keep an injected arrival.
 - **A filtered amplitude is not a true amplitude.** The CN.ULM trough is 1.9 to
-  5.0 per cent of the Moho, and the number depends on the penalty and the
+  5.1 per cent of the Moho, and the number depends on the penalty and the
   solver. Compare shapes and times, not absolute amplitudes.
 - **The standard `mtc` deconvolution depends on the units of the data**, because
   it adds a noise amplitude to a signal power. It is kept as it ran. For new
@@ -707,7 +708,11 @@ service that requires a token will refuse it.
 
 **Where are the paper settings?** In `crisprf.presets`. Each value has a
 source entry: a paper figure or section, or a MATLAB file and its hash prefix.
-A value that is not established is `None` and says so.
+A value that is not established is `None` and says so. The `mosaic`
+preset is complete except for the penalty, which the study chose station by
+station: give `lam`, or name one of the four stations whose penalty we can
+document, for example `filter_rf(rf, t, p, preset="mosaic", station="MY.KOM")`.
+If a preset leaves a setting open, the run stops and names it.
 
 # 11. The MATLAB reference
 
@@ -715,7 +720,7 @@ A value that is not established is `None` and says so.
 its Python module and function, with the test that compares them. Use it when
 you are porting a script or checking that a Python call does the same thing as
 the MATLAB one. The MATLAB tree itself is in `matlab/`, with its own README
-and tests.
+and tests. `matlab/examples/` holds the MATLAB twins of notebooks 01, 02 and 03.
 
 # 12. Papers and citation
 
@@ -727,7 +732,7 @@ settings or results you build on.
 3. Carr, S. A. B. & Olugboji, T. (2024). A Taxonomy of Upper-Mantle Stratification in the US. *Journal of Geophysical Research: Solid Earth* 129. <https://doi.org/10.1029/2024JB028781>
 4. Legre, J.-J. & Olugboji, T. (2025). The Origins of Africa's Upper Mantle Discontinuities. *Geochemistry, Geophysics, Geosystems* 26. <https://doi.org/10.1029/2025GC012315>
 5. Carr, S. A. B., Olugboji, T., Park, J. & Karato, S. (2025). High-resolution mapping of North America suggests numerous low-velocity zones above and below the mantle transition zone. *Tectonophysics* 908, 230775. <https://doi.org/10.1016/j.tecto.2025.230775>
-6. Olugboji, T., Legre, J.-J., Carr, S. & Sudholz, Z. (2026). The Mosaic Architecture of Continental Lithosphere. In review at *Nature Communications*.
+6. Olugboji, T., Legre, J.-J., Carr, S. A. B., Sudholz, Z. J. & Waszek, L. The Mosaic Architecture of Continental Lithosphere. In review at *Nature Communications*.
 
 # Appendix A. The functions you will call
 
@@ -764,7 +769,7 @@ and units.
 | `sparse.fista_trace` | Instrumented SRTFISTA with per-iteration diagnostics. |
 | `sparse.shrink_tdsrt` | Unmasked SRTIS shrink step. |
 | `sparse.shrink_tdsrt_mask` | Masked SRTIS shrink step. |
-| `sparse.lambda_scan` | Mask, rebuild, stack and pick a trough over a list of models. |
+| `sparse.pick_trough_by_penalty` | Mask, rebuild, stack and pick a trough over a list of models (also `lambda_scan`). |
 | `migrate.migrate_and_stack_rf` | Moveout-correct every trace to zero slowness, then stack. |
 | `migrate.pws_stack` | Phase-weighted stack. |
 | `migrate.mig_pws` | Moveout-correct raw and filtered receiver functions, then phase-weight. |

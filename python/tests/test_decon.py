@@ -236,7 +236,7 @@ def test_rayp_units_are_s_per_km():
     "name,method,nscale",
     [
         ("decon_mtc_real.mat", "mtc", "stored"),
-        ("decon_mtc_kmbl_real.mat", "mtc_kmbl", "stored"),
+        ("decon_mtc_p4_k3_real.mat", "mtc_p4_k3", "stored"),
         ("decon_etmt10_real.mat", "etmt", "stored"),
         ("decon_etmt20_real.mat", "etmt", "stored"),
         ("decon_etmt20_fc15_real.mat", "etmt", "stored"),
@@ -368,7 +368,7 @@ def test_synthetic_known_ps_every_method():
     )
     drivers = (
         ("mtc", {}, 1.5),
-        ("mtc_kmbl", {}, 1.5),
+        ("mtc_p4_k3", {}, 1.5),
         ("etmt", dict(window=10.0), 1.5),
         ("etmt", dict(window=20.0, fcut=1.0), 1.0),
         ("etmt", dict(window=20.0, fcut=1.5), 1.5),

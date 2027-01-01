@@ -6,7 +6,7 @@ Each draw samples the kept events with replacement, re-bins them into the same
 output is one row per draw: the time and amplitude of the largest trough of the
 filtered stack, and the number of non-empty bins and traces.
 
-Run it after ``fetch_cn_ulm.py`` has written ``per_event_snr5_etmt15.npz``:
+Run it after ``fetch_cn_ulm.py`` has written ``cn_ulm_per_event.npz``:
 
     python bootstrap_cn_ulm.py --data data --draws 50
 
@@ -49,7 +49,7 @@ def main() -> None:
     args = ap.parse_args()
     data = Path(args.data)
 
-    z = np.load(data / "per_event_snr5_etmt15.npz")
+    z = np.load(data / "cn_ulm_per_event.npz")
     hr, ht, vr, vt = z["hr"], z["ht"], z["vr"], z["vt"]
     dist, p, dt, edges = z["dist"], z["p_bins"], float(z["dt"]), z["edges"]
     time = z["time"]

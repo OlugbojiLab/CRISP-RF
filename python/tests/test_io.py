@@ -7,8 +7,8 @@ from conftest import EXAMPLES
 from crisprf import DeconResult, load_rf, save_rf
 
 
-def test_load_repository_nb02_and_nb03():
-    for name in ("nb02_AU_KMBL_RF.mat", "nb03_AU_PSA00_RF.mat", "nb03_MY_KOM_RF.mat"):
+def test_load_repository_gathers():
+    for name in ("kmbl_gji_fig7_gather.mat", "psa00_mosaic_gather.mat", "kom_mosaic_gather.mat"):
         res = load_rf(EXAMPLES / name)
         assert res.domain == "time"
         assert res.bin is not None and res.bin.shape[1] == 2
@@ -22,7 +22,7 @@ def test_load_repository_nb02_and_nb03():
 
 
 def test_save_load_roundtrip(tmp_path):
-    src = load_rf(EXAMPLES / "nb02_AU_KMBL_RF.mat")
+    src = load_rf(EXAMPLES / "kmbl_gji_fig7_gather.mat")
     nwaves = src.rad_rf.shape[1]
     result = DeconResult(
         time=src.time,

@@ -18,8 +18,9 @@ rebuild, stack). This module keeps the same order:
 
 Defaults are the values of ``a0_setupparameters.m`` and are all in
 :data:`DEFAULTS`. A :class:`crisprf.presets.Preset` may supply the mask, the
-solver and the deconvolution; when the preset leaves one of those open, the
-function raises instead of guessing, and the caller must pass it.
+solver, the deconvolution and the settings around them; when the preset leaves
+one open, the function raises instead of guessing, and the caller must pass it.
+The order is always: the caller's value, then the preset, then the default.
 """
 
 from __future__ import annotations
@@ -100,11 +101,21 @@ DEFAULTS = {
 
 _SOLVERS = ("srtis", "srtfista")
 
+
+class _Unset:
+    """Marks an argument the caller did not give, where ``None`` has a meaning."""
+
+    def __repr__(self) -> str:
+        return "<preset or default>"
+
+
+_UNSET = _Unset()
+
 #: Keys a config may give in ``params`` that are not in :data:`DEFAULTS`.
 #: ``lam``, ``lam_frac``, ``decon_window``, ``decon_method`` and
 #: ``filter_solver`` are the five the guide documents; ``detrend`` and
 #: ``seed`` are the two settings the CN.ULM recipe needs and that the old run
-#: had no key for.
+#: had no key for. ``station`` picks the penalty a preset records for a station.
 _EXTRA_PARAM_KEYS = (
     "lam",
     "lam_frac",
@@ -113,6 +124,7 @@ _EXTRA_PARAM_KEYS = (
     "filter_solver",
     "detrend",
     "seed",
+    "station",
 )
 
 #: ``params`` keys of :data:`DEFAULTS` that reach the waveform preprocessing.
@@ -142,9 +154,9 @@ class FilterResult:
     qs : ndarray, shape (nq,)
         Curvatures, s/(s/km)^2.
     m0 : ndarray or None
-        Starting damped least-squares model, ``(nt, nq)``. SRTIS returns it;
-        SRTFISTA returns it only when the mask has an amplitude test (the
-        model whose sign the mask used), and ``None`` otherwise.
+        Starting damped least-squares model, ``(nt, nq)``, for SRTIS; ``None``
+        for SRTFISTA, whose mask reads the sparse model. Compute it with
+        :func:`crisprf.sparse.starting_model` if you need it.
     model : ndarray, shape (nt, nq)
         Model the solver returned before the mask.
     mask : ndarray of bool, shape (nq, nt)
@@ -205,19 +217,83 @@ def _preset(preset):
 def _open_value(preset, name, explicit, default):
     """Resolve one choice: explicit, else the preset, else the a0 default.
 
-    A preset that records ``None`` leaves the choice open; that raises instead
-    of falling back to a default.
+    A preset that does not know the study's value leaves the choice open; that
+    raises instead of falling back to a default. A preset that records the step
+    as "not used" falls back to the default.
     """
     if explicit is not None:
         return explicit
     if preset is not None:
-        value = getattr(preset, name)
-        if value is None:
+        if preset.is_open(name):
             raise ValueError(
                 f"preset {preset.name!r} leaves {name} open; pass {name}= explicitly"
             )
-        return value
+        value = getattr(preset, name)
+        if value is not None:
+            return value
     return default
+
+
+def _preset_lam(preset, station):
+    """The preset's penalty: one value, or the one chosen for ``station``."""
+    table = preset.lam_by_station or {}
+    if station is not None:
+        if station not in table:
+            raise ValueError(
+                f"preset {preset.name!r} records no penalty for station "
+                f"{station!r}; it has {sorted(table)}. Pass lam= explicitly"
+            )
+        return table[station]
+    if preset.lam is None and table:
+        grid = preset.lam_grid
+        trial = f" from {len(grid)} values, {grid[0]} to {grid[-1]}" if grid else ""
+        raise ValueError(
+            f"preset {preset.name!r} leaves lam open: the study chose a penalty for "
+            f"each station{trial}. Pass lam=, or station= one of {sorted(table)}"
+        )
+    return preset.lam
+
+
+def _preset_params(preset):
+    """The preset's values under their :data:`DEFAULTS` names, known ones only."""
+    if preset is None:
+        return {}
+    out = {}
+    if preset.model is not None:
+        out.update(preset.model)
+    for field_name, keys in _PRESET_KEYS.items():
+        value = getattr(preset, field_name)
+        if value is not None:
+            out.update(zip(keys, value if len(keys) > 1 else (value,), strict=True))
+    return out
+
+
+def _require_closed(preset, user, fields):
+    """Raise when ``preset`` leaves one of ``fields`` open and ``user`` is silent."""
+    if preset is None:
+        return
+    for name in fields:
+        keys = ("H", "Vp", "Vs", "target") if name == "model" else _PRESET_KEYS[name]
+        if preset.is_open(name) and not all(key in user for key in keys):
+            raise ValueError(
+                f"preset {preset.name!r} leaves {name} open; give "
+                f"{', '.join(keys)} in params"
+            )
+
+
+#: Preset fields and the :data:`DEFAULTS` or extra ``params`` keys they set.
+_PRESET_KEYS = {
+    "q_grid": ("qmin", "qmax", "nq"),
+    "radon_band_hz": ("fmin", "fmax"),
+    "mu": ("mu",),
+    "maxiter": ("maxiter",),
+    "t_window": ("filter_twin",),
+    "detrend": ("detrend",),
+    "rebuild_mode": ("rebuild_mode",),
+    "seed": ("seed",),
+    "snr_range": ("snr_range",),
+    "bin_range": ("binmin", "binmax", "bindelta"),
+}
 
 
 def _model_arrays(model):
@@ -355,6 +431,38 @@ _PREPROCESS_KEYS = (
 )
 
 
+def _decon_settings(
+    preset, method=None, fcut=None, window=None, overlap=None, p=None, k=None,
+    binmin=None, binmax=None, bindelta=None, binwidth=None,
+):
+    """Every deconvolution setting, resolved: caller, then preset, then default."""
+    method = _open_value(preset, "decon", method, DEFAULTS["decon"])
+    fcut = _open_value(preset, "band_hz", fcut, DEFAULTS["fcut"])
+    if str(method).startswith("etmt"):
+        window = _open_value(preset, "decon_window_s", window, None)
+        overlap = _open_value(preset, "decon_overlap", overlap, DEFAULTS["overlap"])
+    elif overlap is None:
+        overlap = DEFAULTS["overlap"]
+    if method == "mtc_p4_k3":
+        # The method is named by its tapers, so they hold unless the caller
+        # says otherwise; a preset or a default would silently turn it into mtc.
+        p = 4.0 if p is None else p
+        k = 3 if k is None else k
+    p = _open_value(preset, "taper_nw", p, DEFAULTS["taper_nw"])
+    k = _open_value(preset, "taper_k", k, DEFAULTS["taper_k"])
+    bins = (binmin, binmax, bindelta)
+    if any(value is None for value in bins):
+        known = _open_value(preset, "bin_range", None,
+                            (DEFAULTS["binmin"], DEFAULTS["binmax"], DEFAULTS["bindelta"]))
+        bins = tuple(known[i] if v is None else v for i, v in enumerate(bins))
+    binwidth = _open_value(preset, "bin_width_deg", binwidth, DEFAULTS["binwidth"])
+    return {
+        "method": method, "fcut": fcut, "window": window, "overlap": overlap,
+        "taper_nw": p, "taper_k": k, "binmin": bins[0], "binmax": bins[1],
+        "bindelta": bins[2], "binwidth": binwidth,
+    }
+
+
 def receiver_functions(
     gather: Gather,
     *,
@@ -372,57 +480,27 @@ def receiver_functions(
 ) -> DeconResult:
     """Binned receiver functions from a gather (``b1_runMTC``).
 
-    The deconvolution method comes from ``method`` or ``preset.decon``; a
-    preset that records no method raises. Taper parameters follow the same
-    rule (``p``/``k`` or ``preset.taper_nw``/``taper_k``), and an extended-time
-    method needs ``window`` from the caller or ``preset.decon_window_s``.
+    Each setting is the caller's value, else the preset's, else the default. A
+    setting the preset leaves open raises. An extended-time method needs
+    ``window`` from the caller or ``preset.decon_window_s``. The method
+    ``mtc_p4_k3`` keeps its own tapers unless ``p`` or ``k`` is given.
     """
-    preset = _preset(preset)
-    if method is None:
-        if preset is not None:
-            if preset.decon is None:
-                raise ValueError(
-                    f"preset {preset.name!r} leaves the deconvolution open; pass method="
-                )
-            method = preset.decon
-        else:
-            method = DEFAULTS["decon"]
-    if fcut is None:
-        if preset is not None and preset.band_hz is not None:
-            fcut = preset.band_hz
-        else:
-            fcut = DEFAULTS["fcut"]
-    if window is None and str(method).startswith("etmt"):
-        window = _open_value(preset, "decon_window_s", None, None)
-    if overlap is None:
-        if preset is not None and preset.decon_overlap is not None:
-            overlap = preset.decon_overlap
-        else:
-            overlap = DEFAULTS["overlap"]
-    if p is None:
-        p = _open_value(preset, "taper_nw", None, DEFAULTS["taper_nw"])
-    if k is None:
-        k = _open_value(preset, "taper_k", None, DEFAULTS["taper_k"])
-    binmin = DEFAULTS["binmin"] if binmin is None else binmin
-    binmax = DEFAULTS["binmax"] if binmax is None else binmax
-    bindelta = DEFAULTS["bindelta"] if bindelta is None else bindelta
-    if binwidth is None:
-        if preset is not None and preset.bin_width_deg is not None:
-            binwidth = preset.bin_width_deg
-        else:
-            binwidth = DEFAULTS["binwidth"]
-
-    table = make_bins(gather.distance, gather.slowness, binmin, binmax, bindelta, binwidth)
+    use = _decon_settings(
+        _preset(preset), method=method, fcut=fcut, window=window, overlap=overlap,
+        p=p, k=k, binmin=binmin, binmax=binmax, bindelta=bindelta, binwidth=binwidth,
+    )
+    table = make_bins(gather.distance, gather.slowness, use["binmin"], use["binmax"],
+                      use["bindelta"], use["binwidth"])
     return deconvolve(
         *gather.decon_inputs(),
-        method=method,
-        fcut=fcut,
-        p=p,
-        k=k,
-        window=window,
-        overlap=overlap,
+        method=use["method"],
+        fcut=use["fcut"],
+        p=use["taper_nw"],
+        k=use["taper_k"],
+        window=use["window"],
+        overlap=use["overlap"],
         binedge=table.distance_edges,
-        deltabin=binwidth,
+        deltabin=use["binwidth"],
         dist=gather.distance,
         rayp=gather.slowness,
     )
@@ -467,10 +545,11 @@ def filter_rf(
     mask_time_range: tuple[float, float] | None = None,
     order: int = 2,
     rebuild_mode: str | None = None,
-    t_window=None,
-    detrend: bool = True,
+    t_window=_UNSET,
+    detrend: bool | None = None,
     stack: bool = True,
     seed: int | None = None,
+    station: str | None = None,
 ) -> FilterResult:
     """Sparse Radon filtering of receiver functions (``b3_runCRISPRF``).
 
@@ -490,19 +569,24 @@ def filter_rf(
         Ray parameter per trace, s/km.
     model : dict or sequence, optional
         Velocity model for the mask: ``{"H": ..., "Vp": ..., "Vs": ...,
-        "target": ...}`` or ``(H, Vp, Vs[, target])``. Defaults to ``a0``'s
-        model.
+        "target": ...}`` or ``(H, Vp, Vs[, target])``. Defaults to the
+        preset's model, and without a preset to ``a0``'s.
     preset : Preset or str, optional
-        Supplies the solver, the mask and (for SRTFISTA) the penalty. A value
-        the preset records as ``None`` raises unless given explicitly.
+        Supplies every setting below that the caller does not give: the mask
+        and its reference model, the curvature grid, the time window, the
+        solver and its settings, the rebuild mode and the seed. A setting the
+        preset leaves open raises unless given explicitly.
     solver : {"srtis", "srtfista"}, optional
         Overrides the preset.
     qs, qmin, qmax, nq
         Curvature grid. ``qs`` overrides the three bounds.
     fmin, fmax, mu, alpha, tstep, maxiter, order
-        Solver parameters, defaulting to ``a0``.
+        Solver parameters, defaulting to the preset and then to ``a0``.
     lam : float
-        SRTFISTA penalty; required (from ``lam`` or the preset).
+        SRTFISTA penalty; required (from ``lam``, ``station`` or the preset).
+    station : str, optional
+        Use the penalty the preset records for this station, for example
+        ``preset="mosaic", station="MY.KOM"``.
     lam_frac : float, optional
         SRTFISTA penalty as a fraction of the data,
         ``lam = lam_frac * max|A^T d|`` on the cut, detrended data and the
@@ -511,20 +595,25 @@ def filter_rf(
         ignored. The resolved ``lam`` and the fraction are recorded in
         ``params``.
     mask_band, mask_amplitude, mask_time_range
-        Passed to :func:`crisprf.mask.kdiag_mask`.
+        Passed to :func:`crisprf.mask.kdiag_mask`. With an amplitude test the
+        sign is read from the model the solver returns for SRTFISTA, and from
+        the starting least-squares model for SRTIS, which needs the mask inside
+        its last iteration.
     rebuild_mode : {"as_run", "corrected"}
         Mode of :func:`crisprf.radon.forward_radon_freq` for the SRTFISTA
         rebuild; SRTIS uses the rebuild made by its own solver, as the
         notebook does.
     t_window : (float, float), optional
-        Cut window. ``None`` keeps every sample, which is what the AU.KMBL
-        notebook uses; ``a0``'s ``twin`` is in :data:`DEFAULTS`.
-    detrend : bool
-        Detrend each trace before solving.
+        Time cut made before the inversion. ``None`` keeps every sample, which
+        is what the AU.KMBL notebook uses. Without this argument the preset's
+        window is used, and without a preset every sample.
+    detrend : bool, optional
+        Detrend each trace before solving. Defaults to the preset's choice, and
+        without a preset to ``True``.
     stack : bool
         Compute the stacks. Turning it off leaves them empty.
     seed : int, optional
-        Seed for the SRTFISTA power iteration.
+        Seed for the SRTFISTA power iteration. Defaults to the preset's.
 
     Returns
     -------
@@ -536,10 +625,8 @@ def filter_rf(
     if solver not in _SOLVERS:
         raise ValueError(f"solver must be one of {_SOLVERS}, got {solver!r}")
     mask_band = _open_value(preset, "mask_band", mask_band, DEFAULTS["mask_band"])
-    if mask_amplitude is None and preset is not None:
-        mask_amplitude = preset.mask_amplitude
-    if mask_time_range is None and preset is not None:
-        mask_time_range = preset.mask_time_range
+    mask_amplitude = _open_value(preset, "mask_amplitude", mask_amplitude, None)
+    mask_time_range = _open_value(preset, "mask_time_range", mask_time_range, None)
     if lam is not None and lam_frac is not None:
         raise ValueError(
             f"give either lam or lam_frac, not both (lam={lam!r}, "
@@ -550,16 +637,23 @@ def filter_rf(
             "lam_frac applies to SRTFISTA only; solver is 'srtis'. Use alpha= "
             "for SRTIS, or solver='srtfista'"
         )
-    if lam is None and lam_frac is None and preset is not None:
-        lam = preset.lam
+    if station is not None and (preset is None or lam is not None or lam_frac is not None):
+        raise ValueError("station= picks a preset's penalty; give a preset, and no lam")
+    if solver == "srtfista" and lam is None and lam_frac is None and preset is not None:
+        lam = _preset_lam(preset, station)
     if solver == "srtfista" and lam is None and lam_frac is None:
         raise ValueError(
             "SRTFISTA needs lam; pass lam= or lam_frac=, or use a preset that records lam"
         )
-    rebuild_mode = DEFAULTS["rebuild_mode"] if rebuild_mode is None else rebuild_mode
+    rebuild_mode = _open_value(preset, "rebuild_mode", rebuild_mode, DEFAULTS["rebuild_mode"])
     if rebuild_mode not in ("as_run", "corrected"):
         raise ValueError("rebuild_mode must be 'as_run' or 'corrected'")
-    H, Vp, Vs, target = _model_arrays(model)
+    H, Vp, Vs, target = _model_arrays(_open_value(preset, "model", model, None))
+    if isinstance(t_window, _Unset):
+        t_window = _open_value(preset, "t_window", None, None)
+    detrend = bool(_open_value(preset, "detrend", detrend, True))
+    if seed is None and preset is not None:
+        seed = preset.seed
 
     t = np.asarray(t, dtype=float).ravel()
     d = np.asarray(d, dtype=float)
@@ -585,16 +679,24 @@ def filter_rf(
         d_cut = detrend_traces(d_cut.T).T
 
     if qs is None:
-        qmin = DEFAULTS["qmin"] if qmin is None else qmin
-        qmax = DEFAULTS["qmax"] if qmax is None else qmax
-        nq = DEFAULTS["nq"] if nq is None else nq
+        if qmin is None or qmax is None or nq is None:
+            grid = _open_value(preset, "q_grid", None,
+                               (DEFAULTS["qmin"], DEFAULTS["qmax"], DEFAULTS["nq"]))
+            qmin = grid[0] if qmin is None else qmin
+            qmax = grid[1] if qmax is None else qmax
+            nq = grid[2] if nq is None else nq
         qs = np.linspace(float(qmin), float(qmax), int(nq))
     else:
         qs = np.asarray(qs, dtype=float).ravel()
 
-    fmin = DEFAULTS["fmin"] if fmin is None else fmin
-    fmax = DEFAULTS["fmax"] if fmax is None else fmax
-    mu = DEFAULTS["mu"] if mu is None else mu
+    band = None if preset is None else preset.radon_band_hz
+    band = (DEFAULTS["fmin"], DEFAULTS["fmax"]) if band is None else band
+    fmin = band[0] if fmin is None else fmin
+    fmax = band[1] if fmax is None else fmax
+    if mu is None:
+        mu = DEFAULTS["mu"] if preset is None or preset.mu is None else preset.mu
+    if maxiter is None and preset is not None:
+        maxiter = preset.maxiter
     alpha = DEFAULTS["alpha"] if alpha is None else alpha
     tstep = DEFAULTS["tstep"] if tstep is None else tstep
     maxiter = DEFAULTS["maxiter"] if maxiter is None else maxiter
@@ -611,34 +713,40 @@ def filter_rf(
         input_moho_amplitude = float(np.max(np.abs(mean_stack[moho_win])))
     else:
         input_moho_amplitude = float("nan")
-    print(
-        "filter_rf: input Moho amplitude "
-        f"{input_moho_amplitude:.4g} (max |mean stack| in "
-        f"{moho_lo:.2f}-{moho_hi:.2f} s around the predicted Ps of the first "
-        f"interface (Moho) at {t_ps_med:.2f} s); "
-        "SRTIS/SRTFISTA thresholds are absolute, so this scale sets the result"
-    )
+    if np.any(moho_win):
+        print(
+            "filter_rf: input Moho amplitude "
+            f"{input_moho_amplitude:.4g} (max |mean stack| in "
+            f"{moho_lo:.2f}-{moho_hi:.2f} s around the predicted Ps of the first "
+            f"interface (Moho) at {t_ps_med:.2f} s); "
+            "SRTIS/SRTFISTA thresholds are absolute, so this scale sets the result"
+        )
+    else:
+        print(
+            f"filter_rf: the inverted window starts at {t_cut[0]:.2f} s, after the "
+            "first interface's Ps, so no Moho amplitude is reported; "
+            "SRTIS/SRTFISTA thresholds are absolute, so the input scale sets the result"
+        )
 
     nt = t_cut.size
     dtc = float(t_cut[1] - t_cut[0])
-    # An amplitude test reads the sign of the model the inversion starts from,
-    # so the mask is built from that least-squares model. With no amplitude
-    # test only the shape of the array is used, as in the MATLAB.
-    if mask_amplitude in ("positive", "negative"):
-        m_start = starting_model(
-            d_cut.T, dtc, rayp, qs, fmin, fmax, mu, order,
-        )
-        mask_source = m_start.T
-    else:
-        m_start = None
-        mask_source = np.zeros((qs.size, nt))
-    Kmask, _ = kdiag_mask(
-        mask_source, t_cut, qs, H, Vp, Vs, target,
-        band=mask_band, time_range=mask_time_range, amplitude=mask_amplitude,
-    )
-    Kt = Kmask.T
 
+    def build_mask(source):
+        return kdiag_mask(
+            source, t_cut, qs, H, Vp, Vs, target,
+            band=mask_band, time_range=mask_time_range, amplitude=mask_amplitude,
+        )[0]
+
+    signed = mask_amplitude in ("positive", "negative")
     if solver == "srtis":
+        # SRTIS applies the mask inside its last iteration, before the sparse
+        # model exists, so an amplitude test reads the starting model.
+        if signed:
+            source = starting_model(d_cut.T, dtc, rayp, qs, fmin, fmax, mu, order).T
+        else:
+            source = np.zeros((qs.size, nt))
+        Kmask = build_mask(source)
+        Kt = Kmask.T
         res = srtis(
             d_cut.T, dtc, rayp, qs,
             fmin=fmin, fmax=fmax, mu=mu, alpha=alpha, tstep=tstep,
@@ -660,7 +768,10 @@ def filter_rf(
             d_cut.T, dtc, rayp, qs, fmin, fmax,
             float(lam), mu, maxiter, order=order, seed=seed,
         )
-        m0 = m_start
+        # The sign test reads the sparse model, as the Mosaic study's script does.
+        Kmask = build_mask(model_out.T)
+        Kt = Kmask.T
+        m0 = None
         rebuilt_nt = forward_radon_freq(
             model_out * Kt, dtc, rayp, qs,
             order, fmin, fmax, mode=rebuild_mode,
@@ -681,6 +792,7 @@ def filter_rf(
         "preset": preset.name if preset is not None else None,
         "preset_sources": dict(preset.sources) if preset is not None else {},
         "solver": solver,
+        "station": station,
         "lam": lam,
         "lam_frac": lam_frac,
         "qs": {"qmin": float(qs[0]), "qmax": float(qs[-1]), "nq": int(qs.size)},
@@ -745,7 +857,7 @@ def _load_config(config):
     return json.loads(text)
 
 
-def _source_gather(cfg, preset, user):
+def _source_gather(cfg, params, user):
     source = cfg.get("source", {}) or {}
     for key in ("sac_dir", "gather_file", "rf_file", "public"):
         if key in cfg and key not in source:
@@ -758,7 +870,7 @@ def _source_gather(cfg, preset, user):
         elif key in source:
             pre[key] = source[key]
         else:
-            pre[key] = DEFAULTS[key]
+            pre[key] = params[key]
     if "sac_dir" in source:
         return "gather", gather_from_stream(read_sac(source["sac_dir"]), **pre)
     if "gather_file" in source:
@@ -853,9 +965,11 @@ def run(config, crust=None) -> RunResult:
         Overrides of :data:`DEFAULTS` for the preprocessing, deconvolution and
         filter stages, plus ``lam``, ``lam_frac``, ``decon_window``,
         ``decon_method``, ``filter_solver``, ``detrend`` and ``seed``. An
-        unknown key raises instead of being ignored. ``H``, ``Vp``, ``Vs`` and ``target`` set the
-        mask model; give ``H``, ``Vp`` and ``Vs`` together and with equal
-        length. The order is ``params``, then a preset, then :data:`DEFAULTS`.
+        unknown key raises instead of being ignored. ``H``, ``Vp``, ``Vs`` and
+        ``target`` set the mask model; give ``H``, ``Vp`` and ``Vs`` together and
+        with equal length. The order is ``params``, then the preset, then
+        :data:`DEFAULTS`; a setting the preset leaves open raises. ``station``
+        picks the penalty the preset records for that station.
     ``crust``
         Optional velocity model for the predicted-phase lines in the
         receiver-function figure, in the form ``{"H": [...], "Vp": [...],
@@ -894,18 +1008,24 @@ def run(config, crust=None) -> RunResult:
         raise ValueError(
             f"unknown parameter key(s) {unknown} in params; valid keys: {valid}"
         )
-    params = dict(DEFAULTS)
+    _require_closed(
+        preset, user,
+        ("model", "q_grid", "t_window", "detrend", "rebuild_mode"),
+    )
+    params = dict(DEFAULTS, detrend=True, seed=None)
+    params.update(_preset_params(preset))
     params.update(user)
     model = _model_from_params(user, params)
     params.update({key: model[key] for key in ("H", "Vp", "Vs", "target")})
-    params["detrend"] = bool(user.get("detrend", True))
-    params["seed"] = user.get("seed")
     out = Path(cfg.get("output_dir", "crisprf_out"))
     out.mkdir(parents=True, exist_ok=True)
     name = str(cfg.get("name", "station"))
     figure_model = _figure_model(crust if crust is not None else cfg.get("crust"))
 
-    kind, loaded = _source_gather(cfg, preset, user)
+    if "rf_file" not in cfg and "rf_file" not in (cfg.get("source") or {}):
+        _require_closed(preset, user, ("snr_range", "bin_range"))
+    kind, loaded = _source_gather(cfg, params, user)
+    decon_record = None
     rejected = []
     failures = []
     gather = None
@@ -928,6 +1048,15 @@ def run(config, crust=None) -> RunResult:
             binmin=params["binmin"],
             binmax=params["binmax"],
             bindelta=params["bindelta"],
+            binwidth=user.get("binwidth"),
+        )
+        decon_record = _decon_settings(
+            preset,
+            method=user.get("decon_method", user.get("decon")),
+            fcut=user.get("fcut"), window=user.get("decon_window"),
+            overlap=user.get("overlap"), p=user.get("taper_nw"),
+            k=user.get("taper_k"), binmin=params["binmin"],
+            binmax=params["binmax"], bindelta=params["bindelta"],
             binwidth=user.get("binwidth"),
         )
 
@@ -964,6 +1093,7 @@ def run(config, crust=None) -> RunResult:
         t_window=params["filter_twin"],
         detrend=params["detrend"],
         seed=params["seed"],
+        station=user.get("station"),
     )
 
     filtered_decon = DeconResult(
@@ -1022,7 +1152,8 @@ def run(config, crust=None) -> RunResult:
 
     fig, axes = plt.subplots(1, 2, figsize=(10.0, 4.0))
     plot.radon_image(filtered.t, filtered.qs, filtered.model, ax=axes[0], mask=filtered.mask.T,
-                     t_window=params["twin"], q_window=params["qwin"], title="SRTIS model")
+                     t_window=params["twin"], q_window=params["qwin"],
+                     title=f"{filtered.params['solver'].upper()} model")
     plot.radon_image(
         filtered.t, filtered.qs, filtered.masked_model, ax=axes[1],
         mask=filtered.mask.T, t_window=params["twin"], q_window=params["qwin"],
@@ -1039,50 +1170,6 @@ def run(config, crust=None) -> RunResult:
     fig.savefig(figures["stack"], dpi=120)
     plt.close(fig)
 
-    if kind == "rf":
-        decon_record = None
-    else:
-        decon_record = {
-            "method": user.get("decon_method", user.get("decon"))
-            or (preset.decon if preset is not None else params["decon"]),
-            "fcut": user.get("fcut")
-            if user.get("fcut") is not None
-            else (preset.band_hz if preset is not None else params["fcut"]),
-            "window": user.get("decon_window")
-            if user.get("decon_window") is not None
-            else (preset.decon_window_s if preset is not None else None),
-            "overlap": user.get("overlap")
-            if user.get("overlap") is not None
-            else (
-                preset.decon_overlap
-                if preset is not None and preset.decon_overlap is not None
-                else params["overlap"]
-            ),
-            "taper_nw": user.get("taper_nw")
-            if user.get("taper_nw") is not None
-            else (
-                preset.taper_nw
-                if preset is not None and preset.taper_nw is not None
-                else params["taper_nw"]
-            ),
-            "taper_k": user.get("taper_k")
-            if user.get("taper_k") is not None
-            else (
-                preset.taper_k
-                if preset is not None and preset.taper_k is not None
-                else params["taper_k"]
-            ),
-            "binmin": params["binmin"],
-            "binmax": params["binmax"],
-            "bindelta": params["bindelta"],
-            "binwidth": user.get("binwidth")
-            if user.get("binwidth") is not None
-            else (
-                preset.bin_width_deg
-                if preset is not None and preset.bin_width_deg is not None
-                else params["binwidth"]
-            ),
-        }
     record = {
         "name": name,
         "source_kind": kind,

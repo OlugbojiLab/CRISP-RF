@@ -11,12 +11,13 @@ Methods
 -------
 ``mtc``
     Standard moving-window multitaper correlation (Park & Levin 2000), the
-    whole trace tapered with ``P=2.5``, ``K=2``. This is the as-run
+    whole trace tapered with ``P=2.5``, ``K=2``. This is the published
     ``MTCRF.m`` script: single-trace spectra, distance-bin stack, cosine
     low-pass and inverse FFT.
-``mtc_kmbl``
-    The ``MTCRF.m`` copy with ``P=4``, ``K=3`` hard-coded, used for the KMBL
-    protocol. Same arithmetic as ``mtc`` with a different spectral estimate.
+``mtc_p4_k3``
+    ``mtc`` with wider tapers, ``P=4`` and ``K=3``, as in a later lab copy of
+    ``MTCRF.m``. Same arithmetic as ``mtc`` with a different spectral estimate.
+    No published figure we have checked used it.
 ``etmt``
     Extended-time multitaper correlation (Helffrich 2006): the tapers slide
     over the trace in overlapping windows and the spectra are summed over
@@ -39,7 +40,7 @@ Methods
 
 Known faults, reproduced as they ran
 ------------------------------------
-``mtc`` / ``mtc_kmbl``
+``mtc`` / ``mtc_p4_k3``
     The denominator is ``SZZ + So`` where ``SZZ`` is a power (a sum of
     ``|YZ|**2``) but ``So`` is the complex noise spectrum of the **last**
     taper, an amplitude. The receiver function therefore depends on the units
@@ -50,7 +51,7 @@ Known faults, reproduced as they ran
     damped extended-time method, not a change to this one.
 ``etmt`` / ``etmt_se``
     The core accumulates ``So`` over windows and tapers and then resets it to
-    zero before forming the denominator, so the as-run extended-time P-to-s
+    zero before forming the denominator, so the published extended-time P-to-s
     method has **no** noise term. This is reference behaviour, not a bug to
     fix silently; :func:`deconvolve` reproduces it and ``etmt_damped`` is the
     damped alternative.
@@ -92,7 +93,7 @@ __all__ = [
 
 _METHODS = (
     "mtc",
-    "mtc_kmbl",
+    "mtc_p4_k3",
     "etmt",
     "etmt_damped",
     "mtc_se",
@@ -101,9 +102,9 @@ _METHODS = (
     "mtc_damped",
     "mtc_se_damped",
 )
-_STANDARD = ("mtc", "mtc_kmbl", "mtc_se", "mtc_damped", "mtc_se_damped")
+_STANDARD = ("mtc", "mtc_p4_k3", "mtc_se", "mtc_damped", "mtc_se_damped")
 _EXTENDED = ("etmt", "etmt_damped", "etmt_se", "etmt_se_damped")
-_DRIVERS = ("mtc", "mtc_kmbl", "mtc_damped", "etmt", "etmt_damped")
+_DRIVERS = ("mtc", "mtc_p4_k3", "mtc_damped", "etmt", "etmt_damped")
 _DAMPED = ("etmt_damped", "etmt_se_damped", "mtc_damped", "mtc_se_damped")
 
 #: Slepian tapers above this length are interpolated from the 512-sample set.
@@ -187,9 +188,9 @@ def slepian_tapers(m: int, nw: float = 2.5, k: int = 2) -> tuple[np.ndarray, np.
     m : int
         Taper length in samples.
     nw : float, optional
-        Time-bandwidth product ``P`` (``2.5`` in the as-run deconvolution).
+        Time-bandwidth product ``P`` (``2.5`` in the published runs).
     k : int, optional
-        Number of tapers (``2`` in the as-run deconvolution).
+        Number of tapers (``2`` in the published runs).
 
     Returns
     -------
@@ -458,9 +459,9 @@ def _extended_windows(n: int, ntaper: int, overlap: float) -> tuple[list[int], i
 
 def _resolve_params(method: str, p, k):
     if p is None:
-        p = 4.0 if method == "mtc_kmbl" else 2.5
+        p = 4.0 if method == "mtc_p4_k3" else 2.5
     if k is None:
-        k = 3 if method == "mtc_kmbl" else 2
+        k = 3 if method == "mtc_p4_k3" else 2
     return float(p), int(k)
 
 
@@ -531,7 +532,7 @@ def _single_event(
             nscale_use = np.asarray(nscale, dtype=float)
         s0 = nscale_use * power
         noise = s0
-    elif method in ("mtc", "mtc_kmbl", "mtc_se"):
+    elif method in ("mtc", "mtc_p4_k3", "mtc_se"):
         if n is None:
             noise = 0.0
         else:
@@ -574,7 +575,7 @@ def deconvolve(
         Radial, transverse and vertical traces. ``z`` is the parent P. The
         layout is ``samples x events``, the layout of :class:`crisprf.Gather`.
     n : array_like, optional
-        Pre-event noise trace. Used by ``mtc`` / ``mtc_kmbl`` / ``mtc_se`` for
+        Pre-event noise trace. Used by ``mtc`` / ``mtc_p4_k3`` / ``mtc_se`` for
         the reference damping (if omitted, the noise term is zero) and required
         by the damped methods; ignored by ``etmt``.
     dt : float
@@ -582,7 +583,7 @@ def deconvolve(
         ``deconvolve(*gather.decon_inputs())`` works: ``decon_inputs`` returns
         ``(R, T, Z, N, dt, distance, slowness)`` in that order.
     method : str
-        One of ``"mtc"``, ``"mtc_kmbl"``, ``"mtc_damped"``, ``"etmt"``,
+        One of ``"mtc"``, ``"mtc_p4_k3"``, ``"mtc_damped"``, ``"etmt"``,
         ``"etmt_damped"``, ``"mtc_se"``, ``"mtc_se_damped"``, ``"etmt_se"``,
         ``"etmt_se_damped"``.
     fcut : float, optional
@@ -591,7 +592,7 @@ def deconvolve(
         complex spectrum.
     p, k : optional
         Time-bandwidth product and taper count. Defaults follow the reference:
-        ``mtc``/``etmt`` 2.5 and 2, ``mtc_kmbl`` 4 and 3.
+        ``mtc``/``etmt`` 2.5 and 2, ``mtc_p4_k3`` 4 and 3.
     window : float, optional
         Extended-time taper window in seconds. Required by every ``etmt*``
         method.
@@ -630,7 +631,7 @@ def deconvolve(
     Warns
     -----
     RuntimeWarning
-        ``mtc`` and ``mtc_kmbl`` warn when the vertical rms is below 1.0, the
+        ``mtc`` and ``mtc_p4_k3`` warn when the vertical rms is below 1.0, the
         regime where the unit-dependent damping of the standard core matters.
     """
     if method not in _METHODS:
@@ -655,7 +656,7 @@ def deconvolve(
 
     p_use, k_use = _resolve_params(method, p, k)
 
-    if method in ("mtc", "mtc_kmbl", "mtc_se"):
+    if method in ("mtc", "mtc_p4_k3", "mtc_se"):
         rms = float(np.sqrt(np.mean(z**2)))
         if rms < _SMALL_RMS:
             warnings.warn(

@@ -1,10 +1,10 @@
 """Diagonal curvature mask for the Radon image.
 
 MATLAB reference: ``KdiagMask.m`` (GJI 7-argument form, band ``qps_q +- 50``) and
-``KdiagMask2.m`` (Mosaic as-run form, band ``qps_q - 10 .. qps_q + 300``, with an
-optional amplitude test and time window). One Python function covers both: the
-GJI band is the default and the Mosaic band is selected through
-:mod:`crisprf.presets`.
+``KdiagMask2.m`` (the asymmetric mask of the Mosaic study, band
+``qps_q - 10 .. qps_q + 300``, with an optional amplitude test and time
+window). One Python function covers both: the GJI band is the default and the
+Mosaic band is selected through :mod:`crisprf.presets`.
 
 Physics
 -------

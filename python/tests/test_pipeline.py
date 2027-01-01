@@ -56,7 +56,7 @@ def test_defaults_match_a0():
 
 
 def test_filter_rf_kmbl_matches_notebook02():
-    g = sio.loadmat(EXAMPLES / "nb02_AU_KMBL_RF.mat")
+    g = sio.loadmat(EXAMPLES / "kmbl_gji_fig7_gather.mat")
     t = g["time"].ravel()
     d = g["radRF"].astype(float).T
     ray_p = g["bin"][:, 1]
@@ -191,7 +191,7 @@ def test_run_from_config_repository_data(tmp_path):
     cfg = {
         "name": "kmbl",
         "output_dir": str(tmp_path),
-        "source": {"rf_file": str(EXAMPLES / "nb02_AU_KMBL_RF.mat")},
+        "source": {"rf_file": str(EXAMPLES / "kmbl_gji_fig7_gather.mat")},
         "params": {"filter_twin": None},
     }
     result = run(cfg)
@@ -214,7 +214,7 @@ def test_run_with_crust_draws_and_records_the_predicted_lines(tmp_path):
     cfg = {
         "name": "crust",
         "output_dir": str(tmp_path),
-        "source": {"rf_file": str(EXAMPLES / "nb02_AU_KMBL_RF.mat")},
+        "source": {"rf_file": str(EXAMPLES / "kmbl_gji_fig7_gather.mat")},
         "params": {"filter_twin": None},
         "crust": {"H": [31.0, 34.0, 0.0], "Vp": [6.4, 8.1, 8.0],
                   "Vs": [3.85, 4.5, 4.3]},
@@ -231,10 +231,10 @@ def test_run_preset_leaves_a_choice_open(tmp_path):
         "name": "open",
         "output_dir": str(tmp_path),
         "preset": "jgr2024",
-        "source": {"rf_file": str(EXAMPLES / "nb02_AU_KMBL_RF.mat")},
+        "source": {"rf_file": str(EXAMPLES / "kmbl_gji_fig7_gather.mat")},
         "params": {"filter_twin": None, "lam": 0.8},
     }
-    with pytest.raises(ValueError, match="leaves mask_band open"):
+    with pytest.raises(ValueError, match="leaves model open"):
         run(cfg)
 
 
@@ -244,7 +244,7 @@ def test_preset_supplies_solver_and_mask(tmp_path):
         "name": "gji",
         "output_dir": str(tmp_path),
         "preset": "gji2023",
-        "source": {"rf_file": str(EXAMPLES / "nb02_AU_KMBL_RF.mat")},
+        "source": {"rf_file": str(EXAMPLES / "kmbl_gji_fig7_gather.mat")},
         "params": {"filter_twin": None},
     }
     result = run(cfg)
@@ -264,7 +264,7 @@ def test_run_saves_radon_and_pws_matches_notebook02(tmp_path):
     cfg = {
         "name": "kmbl",
         "output_dir": str(tmp_path),
-        "source": {"rf_file": str(EXAMPLES / "nb02_AU_KMBL_RF.mat")},
+        "source": {"rf_file": str(EXAMPLES / "kmbl_gji_fig7_gather.mat")},
         "params": {"filter_twin": None},
     }
     result = run(cfg)
@@ -283,7 +283,7 @@ def test_run_saves_radon_and_pws_matches_notebook02(tmp_path):
     assert abs(trough - 12.550) <= 0.025
 
 
-KMBL_RF = EXAMPLES / "nb02_AU_KMBL_RF.mat"
+KMBL_RF = EXAMPLES / "kmbl_gji_fig7_gather.mat"
 CN_ULM_RF = EXAMPLES / "cn_ulm_RF.mat"
 CN_ULM_MODEL = {
     "H": [2.8, 14.83, 13.18, 120.0, 0.0],
@@ -454,7 +454,7 @@ def test_cn_ulm_guide_config_known_answer(tmp_path):
     result = run(cfg)
     record = json.loads(open(result.params_path, encoding="utf-8").read())
     assert record["filter"]["model"] == CN_ULM_MODEL
-    assert int(np.load(result.radon_path)["mask"].sum()) == 64883
+    assert int(np.load(result.radon_path)["mask"].sum()) == 3773
 
     rf = sio.loadmat(CN_ULM_RF)
     t_in = rf["time"].ravel()
@@ -647,7 +647,7 @@ def test_filter_rf_lam_frac_overrides_a_preset_lam():
                "Vs": [3.85, 4.5, 4.3], "target": 2},
         preset=preset, qs=qs, mask_band=(-10.0, 300.0),
         mask_amplitude="negative", mask_time_range=(6.0, 35.0),
-        t_window=None, detrend=False, seed=1,
+        t_window=None, detrend=False, rebuild_mode="corrected", seed=1,
     )
     frac = 0.05
     r = filter_rf(d, t, rayp, lam_frac=frac, **kw)

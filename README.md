@@ -128,8 +128,10 @@ that, pick by task.
   Uses CRISP-RF radon filtering and migration to map low-velocity zones above
   and below the mantle transition zone beneath North America.
 
-- **Olugboji, Legre, Carr & Sudholz (2026).** *The Mosaic Architecture of Continental Lithosphere.*
-  In review at Nature Communications.
+- **Olugboji, Legre, Carr, Sudholz & Waszek.** *The Mosaic Architecture of Continental Lithosphere.*
+  In review at Nature Communications. Applies CRISP-RF with SRTFISTA to stations
+  on every continent. Notebooks 01 to 03 and their MATLAB twins reproduce its
+  Supplementary Figures 12 to 15.
 
 A related project, [iRADNet](https://github.com/OlugbojiLab/iRADNet), unrolls
 the sparse Radon iteration into a neural network and is built on CRISP-RF.
@@ -157,17 +159,17 @@ paper whose data, settings or results you build on:
    mapping of North America suggests numerous low-velocity zones above and below
    the mantle transition zone. *Tectonophysics* 908, 230775.
    https://doi.org/10.1016/j.tecto.2025.230775
-6. Olugboji, T., Legre, J.-J., Carr, S. & Sudholz, Z. (2026). The Mosaic Architecture of Continental Lithosphere.
+6. Olugboji, T., Legre, J.-J., Carr, S. A. B., Sudholz, Z. J. & Waszek, L. The Mosaic Architecture of Continental Lithosphere.
    In review at *Nature Communications*.
 
 The SRTFISTA algorithm used for the USArray data set is released as Carr, S.
 and Olugboji, T. (2024), *URseismology/USMantleTax: Preprint Release*, Zenodo,
-doi:10.5281/zenodo.10452228. For the Python package itself, see
-`python/CITATION.cff`.
+doi:10.5281/zenodo.10452228. For the software itself, see
+`CITATION.cff`.
 
 ## Licence
 
-`python/` is MIT (`python/LICENSE`). The lab-written code in `matlab/` is
+`LICENSE` says which licence covers what. `python/` is MIT (`python/LICENSE`). The lab-written code in `matlab/` is
 GPL-3.0-or-later (`matlab/LICENSE`); the third-party files there keep their own
 licences (`matlab/LICENSES.md`).
 

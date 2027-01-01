@@ -232,11 +232,11 @@ def build(g: dict, out: Path) -> None:
     X = postprocess(sr[:, keep], dt, FCUT).T
     p = pfixed[keep]
     counts = bin_counts(dist[i2][sel], edges, BINWIDTH)
-    np.savez(out / "full_snr5_etmt15.npz", t=D.time, X=X, p=p,
+    np.savez(out / "cn_ulm_binned_gather.npz", t=D.time, X=X, p=p,
              dist=dist[i2][sel], snr=snr[i2][sel], magnitude=mag[i2][sel],
              time=when[i2][sel], event_id=eid[i2][sel], counts=counts,
              fcut=np.array(FCUT), edges=edges)
-    np.savez(out / "per_event_snr5_etmt15.npz", time=D.time,
+    np.savez(out / "cn_ulm_per_event.npz", time=D.time,
              hr=D.rad_rf[:, sel], ht=D.trans_rf[:, sel], vr=D.var_r[:, sel],
              vt=D.var_t[:, sel], dist=dist[i2][sel], slow=slow[i2][sel],
              snr=snr[i2][sel], magnitude=mag[i2][sel], event_time=when[i2][sel],

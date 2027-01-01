@@ -23,6 +23,19 @@ FIELDS = (
     "taper_k",
     "bin_width_deg",
     "decon_by_region",
+    "model",
+    "q_grid",
+    "radon_band_hz",
+    "mu",
+    "maxiter",
+    "t_window",
+    "detrend",
+    "rebuild_mode",
+    "seed",
+    "snr_range",
+    "bin_range",
+    "lam_grid",
+    "lam_by_station",
 )
 
 
@@ -76,6 +89,25 @@ def test_mosaic_is_split_by_region():
         assert by_region[region] == "etmt"
     assert by_region["north_america"] == "etmt"
     assert get_preset("mosaic").decon_window_s == 10.0
+
+
+def test_mosaic_records_every_filter_setting():
+    p = get_preset("mosaic")
+    assert p.model == {"H": (2.8, 14.83, 13.18, 120.0, 0.0),
+                       "Vp": (5.0, 6.10, 6.50, 6.90, 8.15),
+                       "Vs": (2.85, 3.53, 3.71, 3.93, 4.52), "target": 4}
+    assert p.q_grid == (-800.0, 800.0, 600)
+    assert p.t_window == p.mask_time_range == (6.0, 35.0)
+    assert p.mask_amplitude == "negative"
+    assert p.detrend is False
+    assert p.rebuild_mode == "as_run"
+    assert p.snr_range == (5.0, 12000.0)
+    assert p.bin_range == (30.0, 90.0, 1.0)
+    assert (len(p.lam_grid), p.lam_grid[0], p.lam_grid[-1]) == (20, 0.8, 2.7)
+    assert p.lam_by_station == {"AU.KMBL": 0.8, "MY.KOM": 0.9, "AU.PSA00": 0.9,
+                                "TM.SRDT": 1.0}
+    assert "Waszek" in p.paper
+    assert [f for f in FIELDS if p.is_open(f)] == ["lam"]
 
 
 def test_unknown_preset_lists_names():

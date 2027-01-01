@@ -12,7 +12,7 @@ the same width as the stacked receiver functions.
 :func:`save_rf` writes that layout with ``scipy.io.savemat`` (MATLAB v5), which
 the MATLAB reference and the notebooks can both read. :func:`load_rf` returns a
 :class:`crisprf.decon.DeconResult`; files that hold only ``time``, ``radRF`` and
-``bin`` (the repository's ``nb02``/``nb03`` examples) load with zero
+``bin`` (the station gathers in ``examples/data``) load with zero
 transverse and variance arrays.
 """
 
@@ -76,8 +76,8 @@ def save_rf(path, result: DeconResult, meta: dict | None = None) -> None:
 def load_rf(path) -> DeconResult:
     """Read a lab ``_RF.mat`` file into a :class:`DeconResult`.
 
-    Missing ``transRF``, ``varR`` or ``varT`` (as in the repository's nb02 and
-    nb03 files) become zeros with the shape of ``radRF``; ``time`` is flattened
+    Missing ``transRF``, ``varR`` or ``varT`` (as in the station gathers of
+    ``examples/data``) become zeros with the shape of ``radRF``; ``time`` is flattened
     to ``(nt,)``. The result is marked ``domain="time"``.
     """
     d = sio.loadmat(str(path))

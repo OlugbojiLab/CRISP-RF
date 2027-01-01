@@ -11,7 +11,7 @@ from conftest import load, relmax
 from crisprf import (
     fista,
     fista_trace,
-    lambda_scan,
+    pick_trough_by_penalty,
     shrink_tdsrt,
     shrink_tdsrt_mask,
     srtis,
@@ -149,11 +149,11 @@ def test_fista_seeded_start_reproduces_the_stored_vector():
     assert relmax(m, g["m"]) < 1e-6
 
 
-def test_lambda_scan_golden():
-    g = load("synth70_lambdaScan.mat")
+def test_pick_trough_by_penalty_golden():
+    g = load("synth70_pick_trough_by_penalty.mat")
     S = g["S"][0, 0]
     model = g["results"][0, 2]
-    out = lambda_scan(
+    out = pick_trough_by_penalty(
         [model], float(g["dt"].item()), g["rayP"].ravel(), 6.025,
         float(g["tPub"].ravel()[0]), float(g["win"].ravel()[0]),
         qs=g["qs"].ravel(), lambdas=[float(g["results"][0, 0].item())],
@@ -167,12 +167,12 @@ def test_lambda_scan_golden():
     assert abs(out.amax[0] / float(S["amax"].ravel()[0]) - 1.0) < 1e-8
 
 
-def test_lambda_scan_t0_is_an_argument():
-    g = load("synth70_lambdaScan.mat")
+def test_pick_trough_by_penalty_t0_is_an_argument():
+    g = load("synth70_pick_trough_by_penalty.mat")
     model = g["results"][0, 2]
     args = ([model], float(g["dt"].item()), g["rayP"].ravel())
-    a = lambda_scan(*args, 6.025, 7.8, 0.5, qs=g["qs"].ravel())
-    b = lambda_scan(*args, 6.050, 7.8, 0.5, qs=g["qs"].ravel())
+    a = pick_trough_by_penalty(*args, 6.025, 7.8, 0.5, qs=g["qs"].ravel())
+    b = pick_trough_by_penalty(*args, 6.050, 7.8, 0.5, qs=g["qs"].ravel())
     assert not np.allclose(a.stack[0], b.stack[0])
 
 

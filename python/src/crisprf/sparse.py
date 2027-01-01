@@ -10,8 +10,8 @@ Three solvers and their helpers:
     SRTFISTA, the accelerated proximal-gradient solver of Text S1, started from
     a stored random vector. The traced variant records residuals, objective and
     support.
-``lambda_scan``
-    The as-run post-processing that masks a model, rebuilds the receiver
+``pick_trough_by_penalty`` (also ``lambda_scan``)
+    The post-processing of the Mosaic study, which masks a model, rebuilds the receiver
     functions and measures the trough nearest a published pick.
 
 The operator names follow :mod:`crisprf.radon`: the forward transform is
@@ -39,6 +39,7 @@ __all__ = [
     "fista",
     "fista_trace",
     "lambda_scan",
+    "pick_trough_by_penalty",
     "shrink_tdsrt",
     "shrink_tdsrt_mask",
     "srtfista",
@@ -158,7 +159,7 @@ class FistaTrace:
 
 @dataclass(frozen=True)
 class LambdaScanResult:
-    """Output of :func:`lambda_scan`, mirroring the MATLAB ``S`` struct."""
+    """Output of :func:`pick_trough_by_penalty`, mirroring the MATLAB ``S`` struct."""
 
     t: np.ndarray
     lambdas: np.ndarray
@@ -661,7 +662,7 @@ def fista_trace(
     )
 
 
-def lambda_scan(
+def pick_trough_by_penalty(
     models,
     dt: float,
     rayP,
@@ -683,10 +684,10 @@ def lambda_scan(
     fhigh: float = 10.0,
     mode: str = "corrected",
 ) -> LambdaScanResult:
-    """Lambda scan: mask, rebuild, stack and pick a trough.
+    """Follow one arrival over a list of penalties.
 
-    For every model the as-run mask (``KdiagMask2``, target 4, fixed global
-    reference model, ``q - 10 .. q + 300``, negative amplitudes, ``tau`` 6-35 s)
+    For every model the mask of the Mosaic study (``KdiagMask2``, target 4, its
+    fixed reference model, ``q - 10 .. q + 300``, negative amplitudes, ``tau`` 6-35 s)
     is applied, the receiver functions are rebuilt with
     :func:`~crisprf.radon.forward_radon_freq`, and the mean stack is normalised
     by its maximum absolute value. The trough nearest ``t_pub`` within ``win``
@@ -707,18 +708,18 @@ def lambda_scan(
     win : float
         Half-width of the search window, s.
     qs : array_like, optional
-        Curvature axis. If omitted, the 600-point as-run grid
+        Curvature axis. If omitted, the 600-point grid of the Mosaic study
         ``-800 + (1600/599) * arange(600)`` is used and the model must have 600
         columns.
     lambdas : array_like, optional
         Lambda value per model, stored in the result.
     mode : {"corrected", "as_run"}, optional
-        Forward used to rebuild the traces. ``"as_run"`` reproduces the MATLAB
-        ``lambdaScan``.
+        Forward used to rebuild the traces. ``"as_run"`` reproduces the
+        Mosaic study.
     """
     models = [np.asarray(m, dtype=float) for m in models]
     if not models:
-        raise ValueError("lambda_scan needs at least one model")
+        raise ValueError("pick_trough_by_penalty needs at least one model")
     nt, nq = models[0].shape
     if qs is None:
         if nq != 600:
@@ -769,3 +770,7 @@ def lambda_scan(
     return LambdaScanResult(
         t=t, lambdas=lambdas, stack=stack, a=a, tk=tk, dom=dom, nnz=nnz, amax=amax
     )
+
+
+#: Older name of :func:`pick_trough_by_penalty`.
+lambda_scan = pick_trough_by_penalty

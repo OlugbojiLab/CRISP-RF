@@ -27,7 +27,7 @@ def test_run_json_config(tmp_path, capsys):
     cfg = {
         "name": "kmbl",
         "output_dir": str(tmp_path),
-        "source": {"rf_file": str(EXAMPLES / "nb02_AU_KMBL_RF.mat")},
+        "source": {"rf_file": str(EXAMPLES / "kmbl_gji_fig7_gather.mat")},
         "params": {"filter_twin": None},
     }
     path = tmp_path / "config.json"
@@ -43,7 +43,7 @@ def test_run_crust_option(tmp_path):
     cfg = {
         "name": "crust",
         "output_dir": str(tmp_path),
-        "source": {"rf_file": str(EXAMPLES / "nb02_AU_KMBL_RF.mat")},
+        "source": {"rf_file": str(EXAMPLES / "kmbl_gji_fig7_gather.mat")},
         "params": {"filter_twin": None},
     }
     path = tmp_path / "config.json"
@@ -60,7 +60,7 @@ def test_run_lam_frac_json_config_reports_the_penalty(tmp_path, capsys):
     cfg = {
         "name": "kmbl_frac",
         "output_dir": str(tmp_path),
-        "source": {"rf_file": str(EXAMPLES / "nb02_AU_KMBL_RF.mat")},
+        "source": {"rf_file": str(EXAMPLES / "kmbl_gji_fig7_gather.mat")},
         "params": {"filter_twin": None, "solver": "srtfista",
                    "lam_frac": 0.05, "seed": 1},
     }
