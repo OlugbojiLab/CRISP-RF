@@ -41,7 +41,7 @@ case. All tests are offline unless marked `network`.
 | `forward_radon_freq.m` | time-domain forward Radon, `corrected` and `as_run` modes | `radon.forward_radon_freq` | `test_radon.py::test_forward_radon_freq_corrected_matches_seismiclab_70km` | covered |
 | `getEqData.m` | catalogue events in a distance annulus | `fetch.fetch_events` | `test_fetch.py::test_fetch_events_fake_client` | covered |
 | `getSACv2.m` | event download loop with SAC headers | `fetch.fetch_station_events` (module C) | `test_fetch.py::test_fetch_station_events_writes_a_cache_and_resumes` | covered |
-| `getValue.m` | nearest-cell lookup on a lat/lon grid (CRUST1) | none | none | not ported: no caller in the shipped tree; only notebooks 04-05 (out of scope here) use it |
+| `getValue.m` | nearest-cell lookup on a lat/lon grid (CRUST1) | none | none | not ported: no caller in the shipped tree; `make_station_crust.py` does the lookup for notebooks 04 and 05 |
 | `get_q_t.m` | Ps curvature and intercept time per interface | `times.get_q_t` | `test_times.py::test_get_q_t_golden` | covered |
 | `getsnr.m` | station SNR metrics from the IRIS mustang web service | `preprocess.snr` (per trace) | `test_preprocess.py::test_getsnr_golden` | replaced: the mustang service is not called; SNR is computed from the data |
 | `getsnrev.m` | event times above an SNR threshold from mustang | `preprocess.snr` + `preprocess.select` | `test_preprocess.py::test_getsnr_real_gather_selection` | replaced: same reason; the station-level selection is now the SNR range in `select` |
