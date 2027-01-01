@@ -143,7 +143,7 @@ def regularise(stream: Stream) -> Stream:
     return out
 
 
-def preprocess(cache: Path, catalogue: dict[str, tuple[str, float]]) -> dict:
+def preprocess(cache: Path, catalogue: dict[str, tuple[str, float]], lead: float = 10.0) -> dict:
     cols = {k: [] for k in ("R", "T", "Z", "N")}
     dist, slow, baz, snr, mag, when, eid = [], [], [], [], [], [], []
     folders = sorted((p.parent for p in cache.rglob("meta.json")), key=lambda p: p.name)
@@ -158,7 +158,7 @@ def preprocess(cache: Path, catalogue: dict[str, tuple[str, float]]) -> dict:
         try:
             g, rejected = gather_from_stream(
                 [regularise(stream)], before_p=300.0, after_p=300.0,
-                include_noise=10.0, nsewin=80.0, timedur=120.0, filt=True,
+                include_noise=lead, nsewin=80.0, timedur=120.0, filt=True,
                 rotation="zrt", dist_range=(MINDEG, MAXDEG), snr_range=(0.0, 1e9))
         except Exception:
             continue
@@ -211,7 +211,7 @@ def postprocess(stacked_r, dt, fcut):
     return out
 
 
-def build(g: dict, out: Path) -> None:
+def build(g: dict, out: Path, lead: float = 10.0) -> None:
     edges = distance_edges(BINMIN, BINMAX, BINDELTA)
     R, T, Z, N = g["R"], g["T"], g["Z"], g["N"]
     dt, dist, slow, snr = float(g["dt"]), g["distance"], g["slowness"], g["snr"]
@@ -248,9 +248,9 @@ def build(g: dict, out: Path) -> None:
     if len(pick) < 8:
         raise SystemExit(f"only {len(pick)} of the ten raw events are in the gather")
     # The record axis, not the lag axis of a receiver function. The cut starts
-    # include_noise (10 s) before P, so P is at 0. The arrays are the padded
+    # include_noise (``lead``, 10 s by default) before P, so P is at 0. The arrays are the padded
     # deconvolution input (8192 samples); the notebook draws -10 to 30 s.
-    tax = -10.0 + dt * np.arange(Z.shape[0])
+    tax = -lead + dt * np.arange(Z.shape[0])
     np.savez(out / "cn_ulm_raw.npz",
              Z=Z[:, pick].astype("float32"), R=R[:, pick].astype("float32"),
              T=T[:, pick].astype("float32"), N=N[:, pick].astype("float32"),
@@ -292,6 +292,8 @@ def main() -> None:
                     help="build the catalogue and stop")
     ap.add_argument("--skip-download", action="store_true",
                     help="use the existing cache")
+    ap.add_argument("--lead", type=float, default=10.0,
+                    help="start of the signal window, seconds before P")
     ap.add_argument("--keep-traces", action="store_true",
                     help="also write gather_all.npz (about 0.8 GB) for wavenull_cn_ulm.py")
     args = ap.parse_args()
@@ -313,11 +315,11 @@ def main() -> None:
                  for t, la, lo, d, m, eid in zip(cat["time"], cat["lat"], cat["lon"],
                                                  cat["depth"], cat["mag"], cat["event_id"],
                                                  strict=False)}
-    g = preprocess(cache, catalogue)
+    g = preprocess(cache, catalogue, args.lead)
     if args.keep_traces:
         np.savez(out / "gather_all.npz", **g, edges=distance_edges(BINMIN, BINMAX, BINDELTA))
         print("wrote gather_all.npz", flush=True)
-    build(g, out)
+    build(g, out, args.lead)
     with open(out / "fetch_cn_ulm.json", "w") as fh:
         json.dump({"events_preprocessed": int(g["distance"].size),
                    "snr_ge5": int(np.sum(g["snr"] >= SNR_KEEP)),

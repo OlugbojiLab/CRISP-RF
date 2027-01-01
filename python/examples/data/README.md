@@ -19,6 +19,7 @@ MATLAB scripts in `matlab/examples/` read the same files.
 | `cn_ulm_binned_gather.npz` | CN.ULM receiver functions made from those public records, 60 bins | notebook 08 |
 | `cn_ulm_RF.mat` | the same gather in the lab's `_RF.mat` layout, for `crisprf run` | `cn_ulm_config.yaml` |
 | `cn_ulm_bootstrap.csv`, `cn_ulm_null.csv`, `cn_ulm_variants.csv` | results of the CN.ULM tests, written with the scripts in `scripts/` | notebook 08 |
+| `cn_ulm_window.csv` | the CN.ULM trough for five starts of the signal window; the draws are event resamplings at penalty 0.9 | the user guide and notebook 08 |
 
 ## Where the files come from
 
