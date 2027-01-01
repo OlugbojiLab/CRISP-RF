@@ -1,9 +1,9 @@
 % CRISP-RF user guide. Build: bash docs/guide/build.sh
 \documentclass[11pt]{article}
 \usepackage{crisprf_guide}
-\hypersetup{pdftitle={CRISP-RF user guide},pdfauthor={Olugboji Lab, University of Rochester}}
+\hypersetup{pdftitle={CRISP-RF user guide},pdfauthor={Tolulope Olugboji}}
 \begin{document}
-\guidetitle{CRISP-RF user guide}{Clean Receiver-function Imaging using SParse Radon Filters\\[3pt]{\small Olugboji Lab, University of Rochester \quad version 0.1}}
+\guidetitle{CRISP-RF user guide}{Clean Receiver-function Imaging using SParse Radon Filters\\[3pt]Tolulope Olugboji\\[2pt]{\small Code co-authors: Ziqi Zhang, Steve A. B. Carr, Sayan K. Swar, Meng Wang, Jean-Joel Legre\\[2pt]Olugboji Lab, University of Rochester \quad version 0.1}}
 
 \begin{keybox}{In one page}
 Crustal multiples overprint P-to-S (Ps) conversions from upper-mantle discontinuities in P receiver functions. The two can share an arrival time, but their moveout with ray parameter has opposite sign. CRISP-RF maps the receiver functions to the intercept time--curvature domain with a sparse Radon transform, applies a masking filter that passes the moveout of direct conversions, and transforms the result back to time and ray parameter.
@@ -16,7 +16,7 @@ t(p) = \tau + q\,p^2 ,
 where $\tau$ is the intercept time (the arrival time at zero ray parameter) and $q$ is the curvature, which measures the moveout. Direct Ps conversions have $q>0$ and crustal multiples have $q<0$.
 
 \begin{figure}[h!]\centering
-\includegraphics[width=0.86\textwidth]{overview.pdf}
+\includegraphics[width=0.72\textwidth]{overview.pdf}
 \caption{The noisy synthetic of Figure 4 of the method paper, filtered with SRTFISTA at $\lambda=0.8$. (a) Input receiver functions, every third trace, and their stack. (b) Sparse Radon model. Dashed lines are the limits of the masking filter. (c) Filtered receiver functions and their stack. Blue is positive and red is negative. Each of (a) and (c) has one amplitude scale, set by the Moho Ps of its stack. The negative arrival near 13 s in (a) is the sum of the Ps from 120 km and a crustal multiple.}\label{f:one}
 \end{figure}
 
@@ -31,7 +31,7 @@ A one-dimensional velocity model of the crust and upper mantle & The predicted m
 \begin{startbox}{Section 3. Choosing parameters} Penalty, solver, mask, binning.\end{startbox}\hfill\begin{startbox}{Section 4. Testing a detection} Five tests before you interpret.\end{startbox}
 
 \clearpage
-{\setlength{\parskip}{0pt}\tableofcontents}
+{\small\linespread{0.94}\selectfont\setlength{\parskip}{0pt}\tableofcontents}
 
 \vspace{14pt}
 \textbf{Citation.} Cite the method paper, Olugboji et al.\ (2024), \emph{Geophys. J. Int.} 236, 748--763, and the study whose data or parameters you use (Section~\ref{s:papers}).
@@ -415,6 +415,83 @@ If \code{import crisprf} fails, install the package in the environment that runs
 \end{warnbox}
 
 % ---------------------------------------------------------------------------
+\section{Frequently asked questions}\label{s:faq}
+\begin{keybox}{In short}
+Small choices in preprocessing, deconvolution and stacking can change which arrival is the largest in the filtered stack. The numbers below are for CN.ULM unless stated otherwise. Record these choices with every result.
+\end{keybox}
+
+\Needspace*{8\baselineskip}
+\subsection{Signal window and filters}
+\faq{Where should the signal window start?}
+At least one taper length before P, which is 10 s for the default tapers of \code{etmt}. With a 5-s start the summed tapers have 23\% of their full weight at P, and the trough near 16 s has 1.6\% of the Moho Ps in place of 5.2\%. Keep the start the same for all events (Section~\ref{s:window}).
+
+\faq{Is one window start enough?}
+No. Starts from 10 to 30 s all give the trough at 16.2 to 16.3 s, but its amplitude varies from 2.7 to 5.2\%. Average the binned gathers of several starts, as in Frazer \& Park (2025), and report the range.
+
+\faq{Why apply a high-pass filter if the receiver functions are low-pass filtered later?}
+The two remove different noise. The high-pass filter removes drift from the seismograms, and the low-pass filter removes high-frequency noise from the receiver functions. Keep the high-pass corner low, at 0.03 Hz or less, and apply it to all three components. Its effect is small here. The trough has 4.6\% without it and 5.2\% with it.
+
+\faq{Which low-pass corner should I use?}
+1.5 Hz or lower. At 2 Hz the trough decreases from 5.1\% to 3.6\% of the Moho Ps. Use the same corner when you compare stations.
+
+\faq{Does the deconvolution method matter?}
+Yes, for a single window. With \code{mtc} in place of \code{etmt} the largest trough moves from 16.3 to 6.9 s. Averages over starts of 10 to 30 s agree better. At $\lambda=0.8$ the trough near 16 s is at 16.28 s with 3.3\% of the Moho Ps for \code{etmt}, and at 16.32 s with 3.5\% for \code{mtc\_damped}. Standard tapers also reduce the amplitude of late arrivals. The damping of the published \code{mtc} depends on the units of the data, so use \code{mtc\_damped} or \code{etmt\_damped} for new work (Section~\ref{s:limits}).
+
+\Needspace*{8\baselineskip}
+\subsection{Amplitudes and penalty}
+\faq{Should I normalize the receiver functions before the inversion?}
+No. The penalty is an absolute threshold, so a change of scale has the same effect as a change of penalty. With each event normalized to its maximum and $\lambda$ unchanged, the largest trough stays at 15.5 to 17 s in only 12\% of resamplings. With $\lambda$ rescaled it does in 100\%. If you must rescale, use \code{lam\_frac}.
+
+\faq{What do $\lambda$ and $\alpha$ control?}
+Sparsity. A larger value sets more coefficients of the Radon model to zero. Weak conversions are lost first. The two have different scales, so a value of one cannot be used for the other (Section~\ref{s:solver}).
+
+\faq{Can I interpret the amplitude of a filtered arrival?}
+Only relative to other arrivals in the same result. The amplitude at CN.ULM falls from 5.1\% to 1.9\% of the Moho Ps as $\lambda$ increases from 0.8 to 1.3, while the time changes by less than 0.1 s. Interpret the time, and give the amplitude as a range.
+
+\Needspace*{8\baselineskip}
+\subsection{Radon model and stacks}
+\faq{Why is the Moho Ps missing from my Radon model?}
+The inverted window starts after it. The settings of the Mosaic study invert from 6 s, and the Moho Ps is near 4 s. To see the full model, invert from an earlier time, as in Figure~\ref{f:stations}e. At MY.KOM starts of 0, 2, 5 and 6 s give the negative arrival at 7.30 to 7.35 s with 19 to 20\% of the Moho Ps.
+
+\faq{Why is there energy at the start of the Radon model?}
+The traces start at a nonzero value, and the solver fits the step. Increase the penalty, start where the traces are close to zero, or taper the first second.
+
+\faq{Which stack should I use?}
+\code{filter\_rf} gives three, and their times and scales differ.
+
+{\small\begin{tabularx}{\textwidth}{@{}lYl@{}}
+\toprule \textbf{Stack} & \textbf{Use} & \textbf{CN.ULM trough}\\ \midrule
+\code{rebuilt.mean(0)} & linear stack, for times after P and amplitudes & 16.27 s\\
+\code{filtered\_stack} & corrected for moveout and normalized, for intercept times & 15.80 s\\
+\code{pws} & also phase-weighted, the final stack for display & 15.77 s\\ \bottomrule
+\end{tabularx}}
+
+The difference of about 0.5 s is the moveout correction. It is not a change in depth.
+
+\faq{Why does an arrival weaken or disappear in the phase-weighted stack?}
+The moveout correction shifts traces to earlier times, by up to 1.4 s here. An arrival near the start of the inverted window is then partly or fully lost. The 6.7-s trough is an example. Add zeros before the window to keep it.
+\begin{lstlisting}
+padded = np.zeros(d.shape)
+padded[:, np.searchsorted(t, out.t - 1e-6)] = out.rebuilt
+pws = mig_pws(d, padded, t, p, H, Vp, Vs, target)[0]
+\end{lstlisting}
+Without this step the phase-weighted stack can make a later arrival appear more dominant than it is.
+
+\faq{How wide should the masking filter be?}
+Wide enough to contain the target in the Radon model. At CN.ULM the arrival is at 378 \qunit, and the predicted curvature is 207. The narrow filter retains about a quarter of the amplitude obtained with the wide one.
+
+\Needspace*{8\baselineskip}
+\subsection{Significance}
+\faq{Is the largest trough the detection?}
+Not by itself. With the average over starts of 10 to 30 s, the trough near 16 s stays at 16.23 to 16.38 s in the event resamplings, but it is the largest trough in only 6 of 40. With the 10-s start alone it is the largest in 35 of 40. A stable time supports an arrival. Its rank depends on the processing.
+
+\faq{What should I resample in the bootstrap?}
+The events, before binning. Bins 8 degrees wide at 1-degree spacing share events, so resampling the bins underestimates the uncertainty. The bootstrap also does not include the choice of window or filter, which needs separate tests (Section~\ref{s:tests}).
+
+\faq{What should I report with a result?}
+The start and length of the signal window, both filter corners, the deconvolution method, the normalization, the bin width, the inverted window, the penalty, the limits of the masking filter and the type of stack. The file \code{\_params.json} contains those set in \code{crisprf run}.
+
+% ---------------------------------------------------------------------------
 \section{Reproducing published results}\label{s:papers}
 \subsection{Presets}
 \code{crisprf.presets} records the parameters of each study and the source of every value. If a study does not establish a value, the preset leaves it open and the run stops with its name.
@@ -436,6 +513,11 @@ The Mosaic preset needs a penalty for each station. It is recorded for AU.KMBL, 
 \end{tabularx}}
 
 \code{matlab/examples/} has MATLAB versions of notebooks 01 to 03. \code{docs/matlab\_to\_python.md} relates each MATLAB function to its Python equivalent and its test.
+
+\subsection{Authors and use of AI}\label{s:ai}
+Tolulope Olugboji is the author of this guide and leads the software. The code co-authors are Ziqi Zhang, Steve A. B. Carr, Sayan K. Swar, Meng Wang and Jean-Joel Legre. The file \code{CITATION.cff} has the full record.
+
+AI assistants based on large language models, including Claude (Anthropic), were used to translate the MATLAB code to Python, to write tests and figures, and to draft this guide. The author reviewed all code and text and is responsible for them. The translated functions were cross-validated against the original MATLAB code with stored outputs (Appendix~\ref{s:validation}). Additions without a MATLAB counterpart output, such as \code{mtc\_damped} and \code{lam\_frac}, have their own Python tests. The results were also checked against synthetics with known answers and against published values at four stations.
 
 \subsection{References}
 Cite the method paper (1) and the study whose data, parameters or results you use.
@@ -461,7 +543,6 @@ The methods are described in these papers.
 \end{enumerate}
 
 % ---------------------------------------------------------------------------
-\clearpage
 \appendix
 \section{Validation}\label{s:validation}
 \subsection{Comparison with the MATLAB reference}
@@ -518,7 +599,7 @@ Figure~\ref{f:best} gives the real-data results summarized in Table~\ref{t:best}
 \caption{Fifty event resamplings of CN.ULM for each choice. Left: fraction with the largest trough at 15.5 to 17 s, with 95\% intervals. Right: median time of that trough (dot) and its 5 to 95\% range (bar). The dotted line is 16.28 s, the result with the settings of Section~2.}\label{f:best}
 \end{figure}
 
-\clearpage
+\Needspace*{14\baselineskip}
 \section{Options of \code{crisprf run}}\label{s:options}
 These are the keys of \code{params}. Lists are written in brackets.
 {\small\setlength{\parskip}{0pt}\renewcommand{\arraystretch}{1.05}
@@ -542,7 +623,7 @@ These options have no default.
 
 The \code{public} source takes \code{network}, \code{station}, \code{starttime}, \code{endtime} and \code{cache\_dir}, and optionally \code{wave\_service}, \code{event\_service}, \code{channel}, \code{minmagnitude}, \code{maxmagnitude}, \code{minradius}, \code{maxradius}, \code{max\_events}, \code{arrival\_rule}, \code{before\_s} and \code{after\_s}. \code{H}, \code{Vp} and \code{Vs} must be given together and have equal length. An unknown option stops the run.
 
-\clearpage
+\Needspace*{14\baselineskip}
 \section{Functions}\label{s:functions}
 The docstring of each function gives its arguments, array shapes and units.
 {\small\setlength{\parskip}{0pt}
