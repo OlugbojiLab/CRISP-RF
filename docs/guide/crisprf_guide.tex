@@ -89,9 +89,9 @@ The workflow has five steps: preprocess the seismograms, deconvolve, stack in di
 \subsection{Seismograms}
 The CN.ULM data are 249 events from 2005 to 2023 with an SNR of at least 5. The SNR is the ratio of the signal norm from 0 to 20 s after P to the noise norm from 25 to 5 s before P, and the smaller of the vertical and radial values is used. Preprocessing removes the mean and linear trend, applies a 0.03-Hz high-pass filter and rotates the components to vertical, radial and transverse (Z, R, T). The rotation uses the sensor azimuths from the station metadata. The instrument response is not removed. Time zero is the iasp91 P arrival predicted with TauP.
 
-The high-pass filter removes drift and long-period noise from the seismograms. It works together with the low-pass filter applied later to the receiver functions, and the two leave a band of 0.03 to 1.5 Hz. The same filter acts on all three components, so its response cancels in the spectral ratio of equation~(\ref{e:mtc}) at frequencies where the signal exceeds the noise. Keep the corner low. Frazer \& Park (2021, 2025) use 0.01 Hz, and retain the low frequencies to reduce side lobes. At CN.ULM the trough near 16 s has 4.6\% of the Moho Ps without the filter and 5.2\% with it, at the same time.
+The high-pass filter removes drift and long-period noise from the seismograms. It works together with the low-pass filter applied later to the receiver functions, and the two leave a band of 0.03 to 1.5 Hz. The same filter acts on all three components, so its response cancels in the spectral ratio of equation~(\ref{e:mtc}) at frequencies where the signal exceeds the noise. Keep the corner low. Frazer \& Park (2021, 2025) use 0.01 Hz. A corner that is too high adds side lobes around strong arrivals, which can be mistaken for negative velocity anomalies (Frazer \& Park 2023). At CN.ULM the trough near 16 s has 4.6\% of the Moho Ps without the filter and 5.2\% with it, at the same time.
 
-The signal window is the part of the record that is deconvolved. A 10-s start means that it begins 10 s before the predicted P. Slepian tapers are small at their ends, so a window that starts at the P onset gives little weight to the P wave. Park \& Levin (2016) advise starting in the pre-event noise and show a window that begins about 10 s before P.
+The signal window is the part of the record that is deconvolved. A 10-s start means that it begins 10 s before the predicted P. Slepian tapers are small at their ends, so a window that starts at the P onset attenuates the largest P amplitudes. Park \& Levin (2016) advise starting in the pre-event noise and show a window that begins about 10 s before P.
 
 The preparation follows the workflow of the Mosaic study, with the differences shown in Table~\ref{t:prep}. The start of the signal window has a large effect at CN.ULM (Section~\ref{s:window}).
 
@@ -195,7 +195,7 @@ The masking filter $K(\tau,q)$ equals 1 within a range of curvature about the pr
 \end{equation}
 where $\odot$ is the element-wise product. The filter acts on the model, so the moveout of the retained arrivals is preserved.
 
-The final stack is phase-weighted (Schimmel \& Paulssen 1997). The input and filtered receiver functions are corrected for the moveout of the target Ps, and the filtered stack is multiplied by the cube of the phase coherence of the input. Arrivals that do not align across ray parameter are suppressed. The function is \code{mig\_pws}, and \code{filter\_rf} returns the result as \code{pws}. Its time axis is the intercept time $\tau$, which is earlier than the arrival time in the gather. Phase weighting is nonlinear and does not preserve amplitude, so times after P and amplitudes in this guide are measured on the linear stack, the mean of the filtered receiver functions without moveout correction (\code{rebuilt.mean(0)}).
+The final stack is phase-weighted (Schimmel \& Paulssen 1997). The input and filtered receiver functions are corrected for the moveout of the target Ps, and the filtered stack is multiplied by the cube of the phase coherence of the input. Arrivals that do not align across ray parameter are suppressed. The function is \code{mig\_pws}, and \code{filter\_rf} returns the result as \code{pws}. Its time axis is the intercept time $\tau$, which is earlier than the arrival time in the gather. Phase weighting is nonlinear and reduces arrivals with low coherence, so times after P and amplitudes in this guide are measured on the linear stack, the mean of the filtered receiver functions without moveout correction (\code{rebuilt.mean(0)}).
 
 The moveout correction shifts each trace by up to 1.4 s at CN.ULM. An arrival close to the start of the inverted window can be shifted out of it and disappear from \code{pws}. Figure~\ref{f:filtered}b avoids this with zeros added before 6 s.
 
@@ -351,7 +351,9 @@ Resample the events with replacement before binning. Resampling the binned trace
 The interval applies to a fixed masking filter and binning. It does not include the choice of inverted window or deconvolution method.
 
 \subsection{Deconvolution window}\label{s:window}
-Start the signal window at least one taper length before P. With the 10-s tapers and 75\% overlap of \code{etmt}, the summed tapers have their full weight at P for a start of 10 s or more, and 23\% of it for a start of 5 s.
+The P wave must arrive where the tapers have their full weight. In the extended-time method the overlapping tapers add up to a flat level, and amplitudes relative to P are correct only if the P onset and its coda lie on that level (Shibutani et al.\ 2008). In this package, with 75\% overlap, the level is reached after 0.93 of a taper length. Start the signal window one taper length before P. For 10-s tapers, a start of 5 s leaves P at 23\% of the full weight.
+
+The taper must also be long enough to contain the P wave and its source time function. Helffrich (2006) uses 10-s tapers, and Shibutani et al.\ (2008) use 50-s tapers, which also improve the frequency resolution. Abe et al.\ (2010) combine 50-s tapers with a start 35 s before P. At CN.ULM this choice changes the amplitude of the trough near 16 s but not its time. With tapers of 10, 20, 30 and 50 s, each averaged over two or three starts of at least one taper length, it is at 16.28 to 16.38 s with 2.5 to 4.2\% of the Moho Ps. A trough near 6.7 s is larger in all four averages. Use longer tapers for large events with long source time functions.
 
 Then repeat the deconvolution with other starts. Table~\ref{t:window} gives the result at CN.ULM. A trough at 16.2 to 16.3 s is present for every start, so its time is stable. Its amplitude changes by a factor of three in total, and by a factor of two among the starts of 10 s or more. In the linear stack it is the largest trough only for the 10-s start used in this guide. For the other starts a trough near 6.7 s is larger. The bootstrap of the previous section therefore describes one window only, and it understates the uncertainty.
 
@@ -423,19 +425,22 @@ Small choices in preprocessing, deconvolution and stacking can change which arri
 \Needspace*{8\baselineskip}
 \subsection{Signal window and filters}
 \faq{Where should the signal window start?}
-At least one taper length before P, which is 10 s for the default tapers of \code{etmt}. With a 5-s start the summed tapers have 23\% of their full weight at P, and the trough near 16 s has 1.6\% of the Moho Ps in place of 5.2\%. Keep the start the same for all events (Section~\ref{s:window}).
+Before P, so that the largest P amplitudes are not attenuated by the edge of the taper. In \code{etmt} start one taper length before P, which is 10 s for the default tapers. P then lies on the flat part of the summed tapers, as Shibutani et al.\ (2008) require. With a 5-s start P has 23\% of the full weight, and the trough near 16 s has 1.6\% of the Moho Ps in place of 5.2\%. In \code{mtc}, where one taper spans the whole window, start about 10 s before P in the pre-event noise (Park \& Levin 2016).
+
+\faq{How long should the taper be?}
+Long enough to contain the P wave and its source time function, and never shorter than the P pulse. Published values are 10 s (Helffrich 2006) and 50 s (Shibutani et al.\ 2008). Ten seconds can suffice for moderate events with short P pulses. For large events use 20 to 50 s with \code{decon\_window}, and move the start with it. In \code{mtc} the taper is the whole window. It must be much longer than the delay of the target, because arrivals later than about $T/2p$ lose amplitude for a window of length $T$ and time--bandwidth product $p$ (Park \& Levin 2000). That is 24 s for a 120-s window.
 
 \faq{Is one window start enough?}
-No. Starts from 10 to 30 s all give the trough at 16.2 to 16.3 s, but its amplitude varies from 2.7 to 5.2\%. Average the binned gathers of several starts, as in Frazer \& Park (2025), and report the range.
+No. Starts from 10 to 30 s all give the trough at 16.2 to 16.3 s, but its amplitude varies from 2.7 to 5.2\%. Average the binned gathers of several starts and report the range. Frazer et al.\ (2025) average nine starts to reduce the variance of the amplitudes.
 
 \faq{Why apply a high-pass filter if the receiver functions are low-pass filtered later?}
-The two remove different noise. The high-pass filter removes drift from the seismograms, and the low-pass filter removes high-frequency noise from the receiver functions. Keep the high-pass corner low, at 0.03 Hz or less, and apply it to all three components. Its effect is small here. The trough has 4.6\% without it and 5.2\% with it.
+The two remove different noise. The high-pass filter removes drift from the seismograms, and the low-pass filter removes high-frequency noise from the receiver functions. Keep the high-pass corner low, at 0.01 to 0.03 Hz, and apply it to all three components. A higher corner adds side lobes around strong arrivals that can be mistaken for negative velocity anomalies (Frazer \& Park 2023). At 0.03 Hz the effect is small here. The trough has 4.6\% without it and 5.2\% with it.
 
 \faq{Which low-pass corner should I use?}
-1.5 Hz or lower. At 2 Hz the trough decreases from 5.1\% to 3.6\% of the Moho Ps. Use the same corner when you compare stations.
+Start with 1.5 Hz. A lower corner suppresses noise, and a higher one resolves thinner layers if the signal allows it. Compare several corners, as Frazer \& Park (2025) do from 0.5 to 3 Hz. At CN.ULM, at 2 Hz, the trough decreases from 5.1\% to 3.6\% of the Moho Ps. Use the same corner to compare stations.
 
 \faq{Does the deconvolution method matter?}
-Yes, for a single window. With \code{mtc} in place of \code{etmt} the largest trough moves from 16.3 to 6.9 s. Averages over starts of 10 to 30 s agree better. At $\lambda=0.8$ the trough near 16 s is at 16.28 s with 3.3\% of the Moho Ps for \code{etmt}, and at 16.32 s with 3.5\% for \code{mtc\_damped}. Standard tapers also reduce the amplitude of late arrivals. The damping of the published \code{mtc} depends on the units of the data, so use \code{mtc\_damped} or \code{etmt\_damped} for new work (Section~\ref{s:limits}).
+Yes, for a single window. With \code{mtc} in place of \code{etmt} the largest trough moves from 16.3 to 6.9 s. Averages over starts of 10 to 30 s agree better. At $\lambda=0.8$ the trough near 16 s is at 16.28 s with 3.3\% of the Moho Ps for \code{etmt}, and at 16.32 s with 3.5\% for \code{mtc\_damped}. The damping of the published \code{mtc} depends on the units of the data, so use \code{mtc\_damped} or \code{etmt\_damped} for new work (Section~\ref{s:limits}).
 
 \Needspace*{8\baselineskip}
 \subsection{Amplitudes and penalty}
@@ -486,7 +491,7 @@ Wide enough to contain the target in the Radon model. At CN.ULM the arrival is a
 Not by itself. With the average over starts of 10 to 30 s, the trough near 16 s stays at 16.23 to 16.38 s in the event resamplings, but it is the largest trough in only 6 of 40. With the 10-s start alone it is the largest in 35 of 40. A stable time supports an arrival. Its rank depends on the processing.
 
 \faq{What should I resample in the bootstrap?}
-The events, before binning. Bins 8 degrees wide at 1-degree spacing share events, so resampling the bins underestimates the uncertainty. The bootstrap also does not include the choice of window or filter, which needs separate tests (Section~\ref{s:tests}).
+The events, before binning. Bins 8 degrees wide at 1-degree spacing share events, so resampling the bins underestimates the uncertainty. Park \& Levin (2016) also resample the events of each bin, with a jackknife. The bootstrap also does not include the choice of window or filter, which needs separate tests (Section~\ref{s:tests}).
 
 \faq{What should I report with a result?}
 The start and length of the signal window, both filter corners, the deconvolution method, the normalization, the bin width, the inverted window, the penalty, the limits of the masking filter and the type of stack. The file \code{\_params.json} contains those set in \code{crisprf run}.
@@ -517,7 +522,9 @@ The Mosaic preset needs a penalty for each station. It is recorded for AU.KMBL, 
 \subsection{Authors and use of AI}\label{s:ai}
 Tolulope Olugboji is the author of this guide and leads the software. The code co-authors are Ziqi Zhang, Steve A. B. Carr, Sayan K. Swar, Meng Wang and Jean-Joel Legre. The file \code{CITATION.cff} has the full record.
 
-AI assistants based on large language models, including Claude (Anthropic), were used to translate the MATLAB code to Python, to write tests and figures, and to draft this guide. The author reviewed all code and text and is responsible for them. The translated functions were cross-validated against the original MATLAB code with stored outputs (Appendix~\ref{s:validation}). Additions without a MATLAB counterpart output, such as \code{mtc\_damped} and \code{lam\_frac}, have their own Python tests. The results were also checked against synthetics with known answers and against published values at four stations.
+CRISP-RF began as MATLAB code that the authors wrote and used in the published studies listed below. We used generative AI to bring that code to Python and to help write the tests, figures and documentation. The tools were Claude Code (Anthropic) and open-weight language models hosted at the University of Rochester.
+
+The scientific questions, the methods and the interpretation are our own. The author reviewed all of the code and text. The translated functions were cross-validated against the original MATLAB code, and the package was tested on synthetics with known answers and on four stations with published results (Appendix~\ref{s:validation}). A few additions have no MATLAB counterpart output, such as \code{mtc\_damped} and \code{lam\_frac}, and are covered by their own tests. AI tools are not authors of this work. The author takes full responsibility for the software and for this guide.
 
 \subsection{References}
 Cite the method paper (1) and the study whose data, parameters or results you use.
@@ -531,8 +538,10 @@ Cite the method paper (1) and the study whose data, parameters or results you us
 \end{enumerate}
 The methods are described in these papers.
 \begin{enumerate}[resume]\small
+\item Abe, Y., Ohkura, T., Shibutani, T., Hirahara, K. \& Kato, M. (2010). Crustal structure beneath Aso Caldera, Southwest Japan, as derived from receiver function analysis. \emph{Journal of Volcanology and Geothermal Research} 195(1), 1--12. \url{https://doi.org/10.1016/j.jvolgeores.2010.05.011}
 \item Beck, A. \& Teboulle, M. (2009). A fast iterative shrinkage-thresholding algorithm for linear inverse problems. \emph{SIAM Journal on Imaging Sciences} 2(1), 183--202. \url{https://doi.org/10.1137/080716542}
 \item Frazer, W. D. \& Park, J. (2021). Seismic evidence of mid-mantle water transport beneath the Yellowstone region. \emph{Geophysical Research Letters} 48(20), e2021GL095838. \url{https://doi.org/10.1029/2021GL095838}
+\item Frazer, W. D. \& Park, J. (2023). High-resolution mid-mantle imaging with multiple-taper SS-precursor estimates. \emph{Geophysical Journal International} 233(2), 1356--1371. \url{https://doi.org/10.1093/gji/ggac491}
 \item Frazer, W. D. \& Park, J. (2025). Thick underplating and buoyancy of the Bermuda swell. \emph{Geophysical Research Letters} 52(23), e2025GL118279. \url{https://doi.org/10.1029/2025GL118279}
 \item Frazer, W. D., Park, J. \& Link, F. (2025). Crustal anisotropy as evidence for hydration of the Martian upper mantle. \emph{Physics of the Earth and Planetary Interiors} 367, 107434. \url{https://doi.org/10.1016/j.pepi.2025.107434}
 \item Helffrich, G. (2006). Extended-time multitaper frequency domain cross-correlation receiver-function estimation. \emph{Bulletin of the Seismological Society of America} 96(1), 344--347. \url{https://doi.org/10.1785/0120050098}
@@ -540,6 +549,7 @@ The methods are described in these papers.
 \item Park, J. \& Levin, V. (2000). Receiver functions from multiple-taper spectral correlation estimates. \emph{Bulletin of the Seismological Society of America} 90(6), 1507--1520. \url{https://doi.org/10.1785/0119990122}
 \item Park, J. \& Levin, V. (2016). Statistics and frequency-domain moveout for multiple-taper receiver functions. \emph{Geophysical Journal International} 207(1), 512--527. \url{https://doi.org/10.1093/gji/ggw291}
 \item Schimmel, M. \& Paulssen, H. (1997). Noise reduction and detection of weak, coherent signals through phase-weighted stacks. \emph{Geophysical Journal International} 130(2), 497--505. \url{https://doi.org/10.1111/j.1365-246X.1997.tb05664.x}
+\item Shibutani, T., Ueno, T. \& Hirahara, K. (2008). Improvement in the extended-time multitaper receiver function estimation technique. \emph{Bulletin of the Seismological Society of America} 98(2), 812--816. \url{https://doi.org/10.1785/0120070226}
 \end{enumerate}
 
 % ---------------------------------------------------------------------------
